@@ -32,19 +32,19 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 
 /* the cover label: names the book, and opens the 3D one */
 .labelw{display:flex;justify-content:center;perspective:900px;filter:drop-shadow(0 2px 1px rgba(8,12,26,.45)) drop-shadow(0 14px 22px rgba(8,12,26,.38))}
-.label{width:min(620px,100%);padding:clamp(26px,4.6vw,44px) 20px clamp(22px,3.8vw,34px);background:var(--label);text-align:center;transform:translateY(var(--ty,0)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.label{width:min(480px,100%);padding:clamp(20px,3vw,32px) 20px clamp(16px,2.4vw,24px);background:var(--label);text-align:center;transform:translateY(var(--ty,0)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .label:hover{--ty:-3px}
 .label:active{--ty:0px;transition-duration:.12s}
-.vol{display:block;font-size:15px;font-weight:500;color:var(--mute)}
-.name{display:block;margin:10px 0 18px;font-size:clamp(32px,5.8vw,56px);line-height:1.08}
+.vol{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.name{display:block;margin:8px 0 14px;font-size:clamp(28px,3.4vw,42px);line-height:1.08}
 .nm{position:relative;display:inline-block;width:8.603em;height:1.08em;vertical-align:top;overflow:hidden;color:transparent;white-space:nowrap}
 .nm canvas{position:absolute;inset:0;width:100%;height:100%}
-.stitch{display:block;width:min(400px,78%);height:10px;margin:0 auto 14px;overflow:visible}
+.stitch{display:block;width:min(310px,74%);height:10px;margin:0 auto 10px;overflow:visible}
 .stitch line{stroke:var(--ribbon);stroke-width:3;stroke-linecap:round;opacity:0;animation:sew .22s ease forwards paused}
 .sewn .stitch line{animation-play-state:running}
 .stitch line.sh{stroke:rgba(90,30,10,.35);translate:0 1.2px}
 @keyframes sew{from{opacity:0;stroke-dasharray:0 9}to{opacity:1;stroke-dasharray:9 9}}
-.cnt{display:grid;font-size:15px;color:var(--mute);min-height:1.6em}
+.cnt{display:grid;font-size:14px;color:var(--mute);min-height:1.6em}
 .cnt span{grid-area:1/1;transition:opacity .3s,translate .35s cubic-bezier(.2,.8,.2,1)}
 .cnt .go{opacity:0;translate:0 7px;color:var(--ink);font-weight:500}
 .label:hover .cnt .n,.label:focus-visible .cnt .n{opacity:0;translate:0 -7px}
@@ -151,7 +151,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
   <div class="labelw"><button class="label" id="label" aria-label="网站灵感收藏，翻开 3D 样布册">
     <span class="vol">网站灵感收藏</span>
     <span class="name"><span class="nm" id="nm">Web Swatches</span></span>
-    <svg class="stitch" id="stitch" viewBox="0 0 532 10" aria-hidden="true"></svg>
+    <svg class="stitch" id="stitch" viewBox="0 0 406 10" aria-hidden="true"></svg>
     <span class="cnt"><span class="n" id="count">正在取出收藏</span><span class="go">翻开 3D 样布册 →</span></span>
   </button></div>
   <div class="tape" id="tape" role="search">
@@ -198,10 +198,11 @@ const css = document.documentElement.style;
 css.setProperty('--cloth-weave', `url(${tile(32, '#323f66', '#232d4c', [.88, .93, .99], 8).toDataURL()})`);
 css.setProperty('--weave', `url(${tile(32, '#f4f4f4', '#dcdcdc', 1, 8).toDataURL()})`);
 
-/* the label: a pinked paper edge, a running stitch sewn on arrival, and a slight tilt toward the pointer */
-const label = $('#label');
+/* the label: a pinked paper edge, a running stitch sewn on arrival, and a slight tilt toward the pointer.
+   Fine teeth (10px apart, 3.5px deep), like real pinking shears at this size; the first cut at 30px x 9px read as a price tag */
+const label = $('#label'), PINK = 3.5;
 const pink = () => {
-  const w = label.offsetWidth, hh = label.offsetHeight, t = 15, d = 9, n = Math.max(2, Math.round(w / t / 2) * 2), m = Math.max(2, Math.round(hh / t / 2) * 2), P = [];
+  const w = label.offsetWidth, hh = label.offsetHeight, t = 5, d = PINK, n = Math.max(2, Math.round(w / t / 2) * 2), m = Math.max(2, Math.round(hh / t / 2) * 2), P = [];
   for (let i = 0; i <= n; i++) P.push([i * w / n, i % 2 ? d : 0]);
   for (let j = 1; j <= m; j++) P.push([w - (j % 2 ? d : 0), j * hh / m]);
   for (let i = n - 1; i >= 0; i--) P.push([i * w / n, hh - (i % 2 ? d : 0)]);
@@ -210,7 +211,7 @@ const pink = () => {
 };
 const ro = new ResizeObserver(pink); ro.observe(label);
 const sv = $('#stitch'), NS = 'http://www.w3.org/2000/svg';
-for (let i = 0; i < 38; i++) for (const cls of ['sh', '']) {
+for (let i = 0; i < 29; i++) for (const cls of ['sh', '']) {
   const l = document.createElementNS(NS, 'line'); if (cls) l.setAttribute('class', cls);
   l.setAttribute('x1', 1 + i * 14); l.setAttribute('x2', 9 + i * 14); l.setAttribute('y1', 5); l.setAttribute('y2', 5);
   l.style.animationDelay = `${i * 22}ms`; sv.append(l);
@@ -301,7 +302,7 @@ else {
   const intro = $('#intro'), paper = intro.firstElementChild, cv = h('canvas', { 'aria-hidden': 'true' }), x = cv.getContext('2d');
   intro.append(cv); scrollTo(0, 0);
   const W = nm.offsetWidth, H = nm.offsetHeight, f = parseFloat(getComputedStyle(nm).fontSize) || 50, dpr = Math.min(2, devicePixelRatio || 1);
-  const ir = intro.getBoundingClientRect(), Z = Math.max(1, Math.min(ir.width * .62 / W, ir.height * .24 / H, 2.4));
+  const ir = intro.getBoundingClientRect(), Z = Math.max(1, Math.min(ir.width * (ir.width < 600 ? .76 : .62) / W, ir.height * .24 / H, 3));
   Object.assign(cv.style, { width: W + 'px', height: H + 'px', marginLeft: -W / 2 + 'px', marginTop: -H / 2 + 'px', transform: `translate(0px,0px) scale(${Z})` });
   cv.width = Math.round(W * dpr * Z); cv.height = Math.round(H * dpr * Z);
   const k = f / 1000 * dpr * Z, px = 1000 / f, ac = new AbortController();
@@ -310,7 +311,7 @@ else {
   const skip = () => { if (over) return; leave(); root.classList.remove('opening'); label.classList.add('sewn'); };
   const land = () => { if (over) return; leave(); root.classList.replace('opening', 'revealing'); reveal(); };
   const move = () => {   // the paper draws in to the label (inside its pinked teeth) while the name rides up to its place
-    const r = nm.getBoundingClientRect(), l = label.getBoundingClientRect(), o = intro.getBoundingClientRect(), t = 9;
+    const r = nm.getBoundingClientRect(), l = label.getBoundingClientRect(), o = intro.getBoundingClientRect(), t = PINK;
     cv.style.transform = `translate(${r.left + r.width / 2 - (o.left + o.width / 2)}px,${r.top + r.height / 2 - (o.top + o.height / 2)}px) scale(1)`;
     paper.style.clipPath = `inset(${l.top - o.top + t}px ${o.right - l.right + t}px ${o.bottom - l.bottom + t}px ${l.left - o.left + t}px)`;
     timer = setTimeout(land, 920);
