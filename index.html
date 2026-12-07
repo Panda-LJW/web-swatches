@@ -13,7 +13,7 @@ document.head.appendChild(Object.assign(document.createElement('link'), { rel: '
 <style>
 /* VOICE a designer's private swatch book: quiet, tactile, quick to leaf through
    IDEA the closed cover of the cloth-bound swatch book; every saved site is a weft stripe woven across it
-   PICTURE navy bookcloth fills the screen, a pinked paper label names it, the stripes are the index; a stripe unfolds into a paper page
+   PICTURE navy bookcloth fills the screen, a pinked paper label names it, the stripes are the index; opening one draws them into a column on the left and lays its paper page open beside it
    COLOUR AND TYPE bookcloth #27324d, label paper #f4ebdb, page #f8f6ef, ink #1f201c, ribbon #ff5a1f, each stripe its own colour; Host Grotesk + system Chinese, the name in Noto Sans SC Black
    LAYOUT label centred on top, a tailor's measuring tape to search with, the band of stripes below, one page open at a time; the 3D book opens from the label, only on request */
 :root{color-scheme:light;--cloth:#27324d;--label:#f4ebdb;--page:#f8f6ef;--ink:#1f201c;--mute:#6c6a60;--line:#e0d9c8;--ribbon:#ff5a1f;
@@ -68,7 +68,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .unpin:hover::before,.unpin:hover::after{background:#a3241b}
 :root{view-transition-name:none}
 ::view-transition-group(*){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-.band{margin-top:clamp(22px,4vh,40px);display:grid;gap:14px}
+.desk{position:relative;margin-top:clamp(22px,4vh,40px);--tab:226px}
+.entry{position:relative}
+.band{display:grid;gap:14px}
 .rib{height:8px;background:var(--ribbon) var(--weave,none) 0 0/128px;background-blend-mode:multiply;box-shadow:0 2px 3px rgba(8,12,26,.3)}
 .entry.miss{display:none}
 .none{margin:0;padding:22px 24px;border:2px dashed rgba(244,235,219,.42);color:var(--label);text-align:center}
@@ -76,13 +78,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .entry{display:grid;scroll-margin-top:12px}
 .stripe{position:relative;z-index:1;display:flex;align-items:center;gap:18px;width:100%;min-height:68px;padding:8px 10px 8px 24px;background:var(--c) var(--weave,none) 0 0/128px;background-blend-mode:multiply;color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 3px rgba(8,12,26,.38);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
 .stripe:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 18px rgba(8,12,26,.45)}
-.entry.open .stripe{position:sticky;top:0;transform:none}
 .stripe .t{flex:none;max-width:42%;font-size:19px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stripe .k{flex:1;font-size:15px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stripe .d{flex:none;font-size:14px;opacity:.72;font-variant-numeric:tabular-nums}
 .peek{flex:none;width:82px;height:51px;background:rgba(0,0,0,.12);box-shadow:0 2px 6px rgba(0,0,0,.3);opacity:0;translate:14px 0;transition:opacity .3s,translate .45s cubic-bezier(.2,.8,.2,1)}
 .peek img{display:block;width:100%;height:100%;object-fit:cover}
-.stripe:hover .peek,.stripe:focus-visible .peek,.entry.open .peek{opacity:1;translate:0 0}
+.stripe:hover .peek,.stripe:focus-visible .peek{opacity:1;translate:0 0}
 .band.weave .entry{animation:weft .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms + 80ms)}
 /* the opening: label paper over the whole screen, the name sewn large; afterwards each row is laid in from the left */
 .intro{display:none}
@@ -99,14 +100,61 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 @keyframes weft{from{clip-path:inset(0 100% 0 0);translate:-28px 0}to{clip-path:inset(0 0 -40px 0);translate:0 0}}
 .empty{padding:26px 24px;color:var(--label);opacity:.75;text-align:center}
 
-/* the page a stripe unfolds into */
-.page{display:grid;grid-template-rows:0fr;perspective:1400px;transition:grid-template-rows .55s cubic-bezier(.3,.7,.2,1)}
-.entry.open .page{grid-template-rows:1fr}
-.fold{overflow:hidden}
+/* reading: every other stripe draws back to a short tab on the left, while the one being read stays at full length and
+   becomes the bar its page hangs from. The page then slides down out from under that bar, so tab, bar and page are one piece.
+   Switching rolls the page back up into its bar, the bars trade lengths, and the next page slides down. On phones the page
+   fills the screen and a row of swatches along the bottom switches entries */
+.reader{display:none;z-index:3;container-type:inline-size;background:var(--page);box-shadow:0 10px 22px rgba(8,12,26,.35)}
+.desk.reading .reader{display:block}
+@media(min-width:761px){
+  .stripe,.rib{clip-path:inset(-10px -10px -30px -10px);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,clip-path .4s cubic-bezier(.65,0,.25,1)}
+  .desk.reading .stripe,.desk.reading .rib{clip-path:inset(-10px calc(100% - var(--tab)) -30px -10px)}
+  .desk.reading .entry.open .stripe{clip-path:inset(-10px -10px -30px -10px);padding-right:64px}
+  .desk.reading .entry.open{z-index:4}
+  .desk.reading .stripe .t{max-width:calc(var(--tab) - 40px);white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .desk.reading .entry.open .stripe .t{max-width:42%;white-space:nowrap;display:block}
+  .stripe .k,.stripe .d{transition:opacity .25s .12s}
+  .desk.reading .stripe .k,.desk.reading .stripe .d{opacity:0;transition-delay:0s}
+  .desk.reading .entry.open .stripe .k{opacity:.8;transition-delay:.18s}
+  .desk.reading .entry.open .stripe .d{opacity:.72;transition-delay:.18s}
+  .desk.reading .peek{display:none}
+  .desk.reading .stripe:hover{transform:translateX(5px)}
+  .desk.reading .entry.open .stripe:hover{transform:none}
+  .desk.reading .stripe:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+  .desk.reading .entry.open > .x{display:block;position:absolute;right:10px;top:50%;translate:0 -50%;z-index:2;color:var(--on);animation:x-in .3s .2s both}
+  .reader{position:absolute;left:calc(var(--tab) + 24px);right:0;top:var(--at,0px)}
+  .reader.drop{animation:drop .55s cubic-bezier(.2,.8,.2,1) var(--dd,.2s) both}
+  .reader.lift{animation:lift .2s cubic-bezier(.5,0,.9,.5) both}
+  .reader .rhead,.reader .chips{display:none}
+}
+@keyframes drop{from{clip-path:inset(0 0 100% 0);translate:0 -18px}to{clip-path:inset(0 0 -40px 0);translate:0 0}}
+@keyframes lift{from{clip-path:inset(0 0 -40px 0)}to{clip-path:inset(0 0 100% 0);translate:0 -12px}}
+@keyframes x-in{from{opacity:0}}
+.entry > .x{display:none}
+.rhead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:68px;overflow:clip;color:var(--on)}
+.rhead > *{grid-area:1/1/2/3}
+.rhead .face{align-self:stretch;display:flex;align-items:center;min-width:0;padding:8px 64px 8px 24px;background:var(--c) var(--weave,none) 0 0/128px;background-blend-mode:multiply;color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.rhead .t{margin:0;min-width:0;font-size:22px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rhead .x{grid-area:1/2/2/3;z-index:2;margin-right:8px;transition:background .2s,color .2s}
+.rhead .x:focus-visible{outline-color:currentColor;outline-offset:-4px}
+/* switching on a phone: the next entry's cloth unrolls over the header from the left, a small roll riding its edge */
+.rhead .face.new{animation:unroll .52s cubic-bezier(.5,0,.2,1) both}
+.rhead .edge{position:relative;z-index:1;align-self:stretch;pointer-events:none;animation:edge .52s cubic-bezier(.5,0,.2,1) both,edge-out .14s .42s both}
+.rhead .edge::after{content:"";position:absolute;top:0;bottom:0;right:-6px;width:12px;background:linear-gradient(90deg,rgba(0,0,0,.34),rgba(255,255,255,.26) 38%,rgba(0,0,0,.08) 62%,rgba(0,0,0,.42)),var(--c);box-shadow:3px 0 6px rgba(0,0,0,.32)}
+.rhead.rolling .x{transition-delay:0s,.34s}
+.sheet.fresh{animation:fresh .26s ease both}
+@keyframes unroll{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes edge{from{translate:-100% 0}}
+@keyframes edge-out{to{opacity:0}}
+@keyframes fresh{from{opacity:0}}
+.x{position:relative;flex:none;width:44px;height:44px;border-radius:50%;transition:background .2s}
+.x::before,.x::after{content:"";position:absolute;left:13px;top:21px;width:18px;height:2px;border-radius:2px;background:currentColor;rotate:45deg}
+.x::after{rotate:-45deg}
+.x:hover{background:rgba(0,0,0,.14)}
+.chips{display:none}
 .sheet.solo{grid-template-columns:minmax(0,1fr)}
-.sheet{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3.4vw,44px);padding:clamp(18px,3.4vw,40px);background:var(--page);box-shadow:0 8px 20px rgba(8,12,26,.35);transform-origin:50% 0;transform:rotateX(-72deg);opacity:.35;transition:transform .55s cubic-bezier(.3,.7,.2,1),opacity .4s}
-.entry.open .sheet{transform:none;opacity:1}
-.entry.instant .page,.entry.instant .sheet{transition:none}
+.sheet{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3.4vw,44px);padding:clamp(18px,3.4vw,40px)}
+@container (max-width:640px){.sheet{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative;aspect-ratio:16/10;background:#e8e1d1;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .stage video,.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .stage video{cursor:pointer}
@@ -135,7 +183,23 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .book3d{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:var(--cloth);opacity:0;transition:opacity .5s ease}
 .book3d.in{opacity:1}
 
-@media(max-width:760px){.sheet{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+  html.reading{overflow:hidden}
+  .desk.reading .reader{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;box-shadow:none}
+  .rhead{position:sticky;top:0;z-index:1;flex:none;min-height:60px}
+  .rhead .face{padding:8px 56px 8px 18px}
+  .rhead .x{margin-right:6px}
+  .rhead .t{flex:1;font-size:18px}
+  .reader .sheet{flex:1 0 auto;grid-template-columns:minmax(0,1fr)}   /* full screen is taller than wide: the clip spans the page, thumbnails under it, text below */
+  .reader .thumbs button{width:clamp(64px,18%,120px)}
+  .chips{position:sticky;bottom:0;display:flex;flex:none;gap:8px;overflow-x:auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--cloth) var(--cloth-weave,none) 0 0/128px;scrollbar-width:none}
+  .sw{flex:none;width:36px;height:36px;background:var(--c) var(--weave,none) 0 0/128px;background-blend-mode:multiply;box-shadow:0 1px 2px rgba(0,0,0,.45);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  .sw[aria-current=true]{transform:translateY(-3px);outline:2px solid var(--label);outline-offset:2px}
+  .reader.drop{animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+  .reader.lift{animation:sink .2s ease both}
+}
+@keyframes rise{from{opacity:0;translate:0 40px}}
+@keyframes sink{to{opacity:0;translate:0 30px}}
 @media(max-width:600px){.tape input{font-size:16px}}
 @media(max-width:600px){
   .stripe{flex-wrap:wrap;gap:0 12px;min-height:64px;padding:10px 16px}
@@ -160,7 +224,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
     <span class="hits" id="hits" aria-live="polite"></span>
     <button class="unpin" id="clear" type="button" aria-label="清空搜索" hidden></button>
   </div>
-  <section class="band" id="band" aria-label="收藏"></section>
+  <div class="desk" id="desk">
+    <section class="band" id="band" aria-label="收藏"></section>
+    <section class="reader" id="reader" aria-label="收藏内容"></section>
+  </div>
 </main>
 <script>
 {
@@ -341,18 +408,19 @@ const norm = d => {
 const onColor = c => { const [r, g, b] = hex(c).map(v => { v /= 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b > .3 ? '#1f201c' : '#f8f6ef'; };
 const still = m => m ? (m.poster || (m.type === 'image' ? m.src : '')) : '';
 let raw = [], items = [], openId = null, first = true;
-const band = $('#band'), count = $('#count');
+const band = $('#band'), count = $('#count'), desk = $('#desk'), reader = $('#reader'), wide = matchMedia('(min-width: 761px)');
+let sheets = new Map(), seq = 0, hold = false;   // pages already built; seq lets a newer click cancel the rest of an older one; hold keeps the desk from shrinking mid-move
 const byId = id => items.find(it => it.id === id);
 const entryOf = id => document.getElementById('e-' + id);
 
 const stripeFor = (it, i) => {
   const peek = h('span', { class: 'peek' });
-  const stripe = h('button', { class: 'stripe', 'aria-expanded': 'false', 'aria-controls': 'p-' + it.id,
+  const stripe = h('button', { class: 'stripe', 'aria-controls': 'reader',
     onclick: () => openId === it.id ? close() : open(it.id),
     onpointerenter: () => wantPeek(it, peek), onfocus: () => wantPeek(it, peek) },
     h('span', { class: 't', text: it.title || '未命名' }), h('span', { class: 'k', text: it.kind }), h('span', { class: 'd', text: it.added }), peek);
   return h('article', { class: 'entry', id: 'e-' + it.id, style: `--c:${it.color};--on:${onColor(it.color)};--i:${i};view-transition-name:vt-${it.id.replace(/[^\w-]/g, '_')}` },
-    stripe, h('div', { class: 'page', id: 'p-' + it.id, role: 'region', 'aria-label': it.title, inert: true }, h('div', { class: 'fold' })));
+    stripe, h('button', { class: 'x', type: 'button', 'aria-label': '合上', onclick: () => close() }));
 };
 const wantPeek = (it, peek) => { const s = still(it.media[0]); if (s && !peek.firstChild) peek.append(h('img', { src: s, alt: '', decoding: 'async' })); };
 
@@ -401,48 +469,102 @@ const show = (it, sheet, i, auto) => {
   }
   sheet._stage.replaceChildren(el);
 };
-const stopMedia = e => { const s = e && e.querySelector('.sheet'); if (!s) return; clearTimeout(s._t); s._stage.querySelectorAll('video').forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); s._stage.replaceChildren(); };
+const stopMedia = () => { const s = reader.querySelector('.sheet'); if (!s) return; clearTimeout(s._t); s._stage.querySelectorAll('video').forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); s._stage.replaceChildren(); };
 
 const setHash = id => { try { history.replaceState(null, '', id ? '#' + id : location.pathname + location.search); } catch {} };
-const open = (id, o = {}) => {
-  const it = byId(id), e = entryOf(id); if (!it || !e) return;
-  if (openId && openId !== id) close({ instant: true });
-  const fold = e.querySelector('.fold'); let sheet = fold.firstChild;
-  if (!sheet) { sheet = sheetFor(it); fold.append(sheet); }
-  if (o.instant) e.classList.add('instant');
-  void e.offsetWidth; e.classList.add('open'); openId = id; setHash(id);
-  e.querySelector('.stripe').setAttribute('aria-expanded', 'true'); e.querySelector('.page').inert = false;
-  if (it.media.length) show(it, sheet, 0, true);
-  if (o.instant) requestAnimationFrame(() => requestAnimationFrame(() => e.classList.remove('instant')));
-  wantPeek(it, e.querySelector('.peek'));
-  if (!o.stay) requestAnimationFrame(() => {                    // bring the stripe up; the page is still unfolding, so make room first
-    const r = e.getBoundingClientRect(); if (r.top >= 0 && r.top <= innerHeight * .45) return;
-    const top = scrollY + r.top - 12; document.body.style.minHeight = `${top + innerHeight}px`;
-    scrollTo({ top, behavior: reduce || o.instant ? 'auto' : 'smooth' });
-  });
+const rolled = () => new Promise(r => { const t = setTimeout(r, 1200), f = ev => { if (ev.target !== reader) return; reader.removeEventListener('animationend', f); clearTimeout(t); r(); }; reader.addEventListener('animationend', f); });   // the page has rolled up
+const fit = () => { const e = openId && wide.matches && entryOf(openId); return e ? e.offsetTop + e.offsetHeight + reader.offsetHeight : band.offsetHeight; };   // desk height the page needs
+const place = () => {   // hang the page from the bottom of the open bar, and make the desk tall enough to hold it
+  const e = openId && entryOf(openId);
+  if (e && wide.matches) reader.style.setProperty('--at', e.offsetTop + e.offsetHeight + 'px');
+  if (hold) { desk.style.minHeight = Math.max(fit(), desk.offsetHeight) + 'px'; return; }   // a shorter desk would make the browser snap the scroll
+  desk.style.minHeight = e && wide.matches ? fit() + 'px' : '';
 };
-const close = (o = {}) => {
-  const e = openId && entryOf(openId); openId = null; setHash(''); document.body.style.minHeight = ''; if (!e) return;
-  stopMedia(e); if (o.instant) e.classList.add('instant');
-  e.classList.remove('open'); e.querySelector('.stripe').setAttribute('aria-expanded', 'false'); e.querySelector('.page').inert = true;
-  if (o.instant) requestAnimationFrame(() => requestAnimationFrame(() => e.classList.remove('instant')));
+const room = () => root.scrollHeight - desk.offsetHeight + fit() - innerHeight;   // furthest scroll once the desk fits its page
+const glide = y => new Promise(r => {   // smooth scroll that says when it's done
+  y = Math.max(0, Math.round(y)); if (Math.abs(y - scrollY) < 3) return r();
+  const t = setTimeout(r, 1500); addEventListener('scrollend', () => { clearTimeout(t); r(); }, { once: true });
+  scrollTo({ top: y, behavior: 'smooth' });
+});
+new ResizeObserver(place).observe(reader); new ResizeObserver(place).observe(band); wide.addEventListener('change', place);
+const faceFor = it => h('div', { class: 'face', style: `--c:${it.color};--on:${onColor(it.color)}` }, h('h2', { class: 't', text: it.title || '未命名' }));
+const readerFor = (it, roll) => {   // the page: on a phone it has its own header and the swatch row; on a desk the open stripe is its header
+  const sheet = sheets.get(it.id) || sheetFor(it); sheets.set(it.id, sheet);
+  reader.style.cssText = `--c:${it.color};--on:${onColor(it.color)}`; reader.setAttribute('aria-label', it.title || '未命名');
+  const head = reader.querySelector('.rhead'), old = reader.querySelector('.sheet');
+  if (roll && head && old) {   // phone switch: the swatch row and the page stay where they are, only the header unrolls to the next entry
+    const face = faceFor(it), edge = h('i', { class: 'edge', style: `--c:${it.color}` });
+    face.classList.add('new'); head.classList.add('rolling'); head.querySelector('.x').before(face, edge);
+    face.addEventListener('animationend', () => {   // keep only this face; a later switch may already be unrolling over it
+      for (let p = face.previousElementSibling; p;) { const q = p.previousElementSibling; p.remove(); p = q; }
+      face.classList.remove('new'); edge.remove(); if (!head.querySelector('.face.new')) head.classList.remove('rolling');
+    }, { once: true });
+    old.replaceWith(sheet); reader.scrollTop = 0;
+    sheet.classList.add('fresh'); sheet.addEventListener('animationend', ev => { if (ev.target === sheet) sheet.classList.remove('fresh'); }, { once: true });
+    reader.querySelectorAll('.sw').forEach(b => b.dataset.id === it.id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+    reader.querySelector('.sw[aria-current]')?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+    return sheet;
+  }
+  reader.replaceChildren(
+    h('header', { class: 'rhead' }, faceFor(it), h('button', { class: 'x', type: 'button', 'aria-label': '合上', onclick: () => close() })),
+    sheet,
+    h('nav', { class: 'chips', 'aria-label': '换一样' }, visible().map(v => h('button', { class: 'sw', type: 'button', 'aria-label': v.title || '未命名', 'aria-current': v.id === it.id ? 'true' : null,
+      'data-id': v.id, style: `--c:${v.color}`, onclick: () => { if (v.id !== openId) open(v.id); } }))));
+  const cur = reader.querySelector('.sw[aria-current]'); if (cur) requestAnimationFrame(() => cur.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  return sheet;
+};
+const mark = id => {   // which stripe is the open bar
+  band.querySelectorAll('.entry.open').forEach(x => { x.classList.remove('open'); x.querySelector('.stripe').removeAttribute('aria-current'); });
+  const e = id && entryOf(id); if (e) { e.classList.add('open'); e.querySelector('.stripe').setAttribute('aria-current', 'true'); }
+};
+const open = async (id, o = {}) => {
+  const it = byId(id), e = entryOf(id); if (!it || !e || (openId === id && !o.again)) return;
+  const my = ++seq, quick = o.instant || reduce, keys = document.activeElement?.classList.contains('stripe');
+  const swap = !quick && desk.classList.contains('reading') && reader.firstChild, roll = swap && !wide.matches;
+  hold = !!swap && !roll; openId = id; setHash(id);
+  if (keys) e.querySelector('.stripe').focus({ preventScroll: true });
+  if (hold) { reader.classList.remove('drop'); reader.classList.add('lift'); await rolled(); if (my !== seq) return; }   // desk: the old page rolls up into its bar
+  mark(id); desk.classList.add('reading'); root.classList.add('reading');        // the clicked stripe runs out to full length, the old bar runs back
+  stopMedia(); const sheet = readerFor(it, roll);
+  reader.classList.remove('lift', 'drop'); place();
+  if (!quick && !roll) { reader.style.setProperty('--dd', swap ? '.26s' : '.22s'); void reader.offsetWidth; reader.classList.add('drop'); }   // then the page slides down from under it
+  if (it.media.length) show(it, sheet, 0, true);
+  if (!wide.matches) { if (!o.stay && !roll) reader.querySelector('.x').focus({ preventScroll: true }); return; }
+  if (o.stay) return;
+  const bar = e.getBoundingClientRect(), need = bar.height + reader.offsetHeight + 24;   // bring the whole page into view if it fits
+  let to = bar.top; if (to + need > innerHeight) to = Math.max(12, innerHeight - need); if (bar.top < 12) to = 12;
+  const y = Math.min(scrollY + bar.top - to, room());
+  if (quick) { if (Math.abs(y - scrollY) > 4) scrollTo(0, y); } else await glide(y);
+  if (my === seq) { hold = false; place(); }
+};
+const close = async (o = {}) => {
+  if (!openId) return; const my = ++seq, e = entryOf(openId), quick = o.instant || reduce;
+  hold = !quick && wide.matches; openId = null; setHash('');
+  if (!quick) {   // the page rolls up first; if the list alone can't fill the window from here, glide back up at the same time
+    reader.classList.remove('drop'); reader.classList.add('lift');
+    await Promise.all([rolled(), glide(Math.min(scrollY, room()))]); if (my !== seq) return;
+  }
+  hold = false; stopMedia(); reader.classList.remove('lift', 'drop'); reader.replaceChildren();
+  desk.classList.remove('reading'); root.classList.remove('reading'); desk.style.minHeight = ''; mark(null);       // then every stripe runs back out
+  if (e && !o.quiet) e.querySelector('.stripe').focus({ preventScroll: true });
 };
 const visible = () => items.filter(it => { const e = entryOf(it.id); return e && !e.classList.contains('miss'); });
-const step = d => { const v = visible(), k = v.findIndex(it => it.id === openId); if (k < 0) return; const nx = v[k + d]; if (nx) open(nx.id, { instant: true }); };
+const step = d => { const v = visible(), k = v.findIndex(it => it.id === openId); if (k < 0) return; const nx = v[k + d]; if (nx) open(nx.id); };
 
 const render = () => {
   const keep = openId;
-  if (keep) { stopMedia(entryOf(keep)); openId = null; }
+  if (keep) stopMedia();
+  sheets = new Map();
   none = h('p', { class: 'none', hidden: true, style: 'view-transition-name:none-msg' });
   band.replaceChildren(h('i', { class: 'rib', style: 'view-transition-name:rib-a' }), ...(items.length ? items.map(stripeFor) : [h('p', { class: 'empty', text: '还没有收藏' })]), none, h('i', { class: 'rib', style: 'view-transition-name:rib-b' }));
   filter();
   count.textContent = `2026 · ${items.length} 样`;
   if (first) { first = false; if (!reduce && !document.documentElement.classList.contains('opening')) { band.classList.add('weave'); setTimeout(() => band.classList.remove('weave'), 900 + items.length * 70); } }
-  const want = keep || location.hash.slice(1);
-  if (want && byId(want)) open(want, { instant: !!keep, stay: !!keep });
+  const want = keep || location.hash.slice(1);   // after a live update, reopen what was being read, in place
+  if (want && byId(want)) open(want, { instant: true, stay: !!keep, again: !!keep });
+  else if (keep) close({ instant: true, quiet: true });
 };
 
-document.addEventListener('click', e => { if (openId && !e.target.closest('.entry.open') && !e.target.closest('.label') && !frame) close(); });
 addEventListener('keydown', e => {
   if (frame) { if (e.key === 'Escape') closeBook(); return; }
   if (e.key === '/' && !e.target.closest('input,textarea')) { e.preventDefault(); q.focus(); return; }
@@ -501,6 +623,7 @@ const filter = () => {
   clearBtn.hidden = !query;
   if (none) { none.hidden = !(ts.length && items.length && !n); none.textContent = `没找到「${query}」`; }
   if (openId && entryOf(openId)?.classList.contains('miss')) close({ instant: true });
+  place();
 };
 const refilter = () => { if (document.startViewTransition && !reduce && items.length) document.startViewTransition(filter); else filter(); };
 q.addEventListener('input', () => { query = q.value.trim(); clearTimeout(qt); qt = setTimeout(refilter, 90); });
