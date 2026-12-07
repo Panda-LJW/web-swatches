@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>样布册 · 翻书</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE a designer's private swatch book, quiet and tactile
+   IDEA a navy cloth-bound swatch book lying open on a linen worktable, modelled in 3D: boards, spine, paper that bends
+   PICTURE the book fills the screen; woven cloth, a pinked paper label, an orange ribbon, printed pages with live video
+   COLOUR AND TYPE navy bookcloth #27324d, linen table, paper #f8f6ef, ink #1f201c, ribbon orange #ff5a1f; Host Grotesk + Noto Sans SC
+   LAYOUT full-screen scene, no corner logo (the cover label is the name), view tools folded behind one round button top right (they slide out leftward on click), page controls bottom centre */
+:root{color-scheme:light;--ink:#1f201c;--glass:rgba(248,246,239,.74);--line:rgba(31,32,28,.2);--accent:#ff5a1f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#c9c1ae;color:var(--ink);font:16px/1.5 "Host Grotesk","Noto Sans SC",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{position:fixed;inset:0 0 auto;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center;padding:14px max(3vw,16px);pointer-events:none;z-index:2}
+.top>*{pointer-events:auto}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tools{display:flex;gap:8px;align-items:center}
+/* folded view tools: one round knob; the three pills slide out of it to the left */
+.menu{display:flex;gap:8px}
+.top>.tools{pointer-events:none}                 /* the folded pills' empty strip must not block drags on the scene */
+.tools .knob,.tools.open .menu .pill{pointer-events:auto}
+.menu .pill{opacity:0;translate:var(--dx,0) 0;scale:.86;transition:opacity .22s ease,translate .32s cubic-bezier(.4,0,.6,1),scale .32s cubic-bezier(.4,0,.6,1)}
+.tools.open .menu .pill{opacity:1;translate:0 0;scale:1;transition:opacity .3s ease var(--d,0s),translate .55s cubic-bezier(.16,1.12,.3,1) var(--d,0s),scale .55s cubic-bezier(.16,1.12,.3,1) var(--d,0s)}
+.menu.still .pill{transition:none!important}
+.tools .knob{position:relative;z-index:1;width:44px;padding:0;justify-content:center;flex:none}
+.knob svg{width:20px;height:20px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.knob path{transform-box:fill-box;transform-origin:center;transition:rotate .2s cubic-bezier(.4,0,.2,1),translate .2s cubic-bezier(.4,0,.2,1) .16s,scale .2s ease .16s,opacity .15s ease .18s}   /* × → ≡: uncross, then spread */
+.tools.open .knob path{transition:translate .2s cubic-bezier(.4,0,.2,1),scale .16s ease,opacity .12s ease,rotate .34s cubic-bezier(.3,1.5,.5,1) .16s}   /* ≡ → ×: gather to one line, then cross */
+.tools.open .knob .l1{translate:0 4px;rotate:45deg}
+.tools.open .knob .l2{scale:0 1;opacity:0}
+.tools.open .knob .l3{translate:0 -4px;rotate:-45deg}
+.pill{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:6px}
+.pill:disabled{opacity:.35;cursor:default}
+.pill[aria-pressed=true]{background:var(--ink);color:#f8f6ef;border-color:var(--ink)}
+.bar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:10px;align-items:center;padding:6px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);transition:opacity .5s;z-index:2}
+.bar .pill{border:0;background:none;width:44px;justify-content:center;padding:0}
+#where{min-width:4.6em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.pulse{animation:pulse 1.4s ease 2}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 30%,transparent)}}
+#words{position:fixed!important;inset:0;z-index:1;pointer-events:none}
+#words .pg{pointer-events:none!important}
+#words .ln{position:absolute;white-space:pre;color:transparent;pointer-events:auto;cursor:text;-webkit-user-select:text;user-select:text}
+#words .clip{position:absolute;overflow:hidden;pointer-events:none}
+#words .scroller{position:absolute;left:0;top:0;width:100%;height:100%}
+#words a.ln{cursor:pointer;border-radius:6px;text-decoration:none}
+#words a.ln:hover{background:rgba(255,90,31,.14)}
+#words ::selection{background:rgba(255,90,31,.3);color:transparent}
+body.touch:not(.reading) #words .ln{pointer-events:none}
+body.touch.reading #words .ln{touch-action:none}
+body.sweeping,body.sweeping *{cursor:text!important}
+#tip{position:fixed;z-index:3;padding:3px 10px;font-size:13px;background:var(--ink);color:#f8f6ef;border-radius:4px;pointer-events:none;white-space:nowrap;translate:-50% -170%}
+/* the loader: a close-up of the closed book; the 3D camera takes over from exactly this view */
+#intro{position:fixed;inset:0;z-index:10;background:#c9c1ae;transition:opacity .55s cubic-bezier(.45,0,.2,1)}
+#intro.gone{opacity:0;pointer-events:none}
+#intro canvas{position:absolute;inset:auto;display:block;width:auto;height:auto;touch-action:auto}
+#intro #introBg{left:0;top:0}
+#intro #introLabel{left:50%;top:50%;translate:-50% -50%;opacity:0;scale:.985;transition:opacity .9s ease,scale 1.4s cubic-bezier(.2,.8,.2,1)}
+#intro #introLabel.in{opacity:1;scale:1}
+#introMsg{position:absolute;left:50%;bottom:10vh;translate:-50% 0;margin:0;padding:6px 14px;border-radius:999px;background:rgba(31,32,28,.72);color:#f8f6ef;font-size:14px;white-space:nowrap}
+/* the chrome arrives last, once the book has opened */
+.tools{transition:opacity .7s ease,translate .9s cubic-bezier(.2,.8,.2,1)}
+.bar{transition:opacity .7s ease .25s,translate .9s cubic-bezier(.2,.8,.2,1) .25s}
+.tools{transition-delay:.12s}
+body:not(.shown) .tools{opacity:0;translate:0 -8px;pointer-events:none}
+body:not(.shown) .bar{opacity:0;translate:-50% 12px;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#intro,#introLabel,.tools,.bar,.menu .pill,.tools.open .menu .pill,.knob path,.tools.open .knob path{transition:none}}
+@media(max-width:600px){.menu .pill{padding:0 12px;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 class="sr">网站灵感收藏 · <span id="count"></span></h1>
+  <div class="tools" id="tools"><div class="menu" id="menu" inert><button class="pill" id="shut" hidden>合上</button><button class="pill" id="clay" aria-pressed="false">白膜</button><button class="pill" id="replay">重播开场</button><button class="pill" id="reset">复位视角</button></div><button class="pill knob" id="more" aria-expanded="false" aria-controls="menu" aria-label="视图选项"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="l1" d="M4 6h12"/><path class="l2" d="M4 10h12"/><path class="l3" d="M4 14h12"/></svg></button></div>
+</div>
+<div class="bar"><button class="pill" id="prev" aria-label="上一页">‹</button><span id="where">目录</span><button class="pill" id="next" aria-label="下一页">›</button></div>
+<span id="tip" hidden></span>
+<div id="intro" role="img" aria-label="网站灵感收藏，正在载入"><canvas id="introBg"></canvas><canvas id="introLabel"></canvas><p id="introMsg" hidden></p></div>
+<script>
+/* DATA: the shelf's entries (newest first). Opened from the shelf page, the book is handed them by that page;
+   opened on its own, it reads the shelf's live collection. The first answer builds the book; later ones are handed on. */
+window.__shelf = (() => {
+  const subs = new Set(); let first; const ready = new Promise(r => { first = r; });
+  const embedded = window.parent !== window;
+  if (embedded) {
+    let got = false;
+    addEventListener('message', e => {
+      if (e.source !== window.parent || !e.data || e.data.type !== 'shelf-items' || !Array.isArray(e.data.items)) return;
+      if (!got) { got = true; first({ items: e.data.items }); } else subs.forEach(f => f(e.data.items));
+    });
+    requestAnimationFrame(() => window.parent.postMessage({ type: 'book-ready' }, '*'));   // after the loader's first paint
+    setTimeout(() => first({ error: '没拿到收藏的内容，合上再翻开试试。' }), 10000);
+    return { ready, subscribe: f => { subs.add(f); }, embedded, close: () => window.parent.postMessage({ type: 'book-close' }, '*') };
+  }
+  (async () => {
+    let db = null; try { db = await window.claude?.use?.('db') ?? null; } catch {}
+    if (!db) return first({ error: '登录 claude.ai 打开这个页面，才能看到收藏的内容。' });
+    let got = false; const timer = setTimeout(() => first({ error: '暂时读不到收藏，稍后再打开看看。' }), 10000);
+    const stop = db.collection('items').orderBy('ts', 'desc').onSnapshot(snap => {
+      const items = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      if (!got) { got = true; clearTimeout(timer); first({ items }); } else subs.forEach(f => f(items));
+    }, () => { clearTimeout(timer); first({ error: '收藏读取中断了，刷新页面再试。' }); });
+    addEventListener('pagehide', () => stop && stop());
+  })();
+  return { ready, subscribe: f => { subs.add(f); }, embedded, close: () => {} };
+})();
+</script>
+<script>
+/* LOADER: the closed book seen from straight above, drawn flat: cloth cover, the band of entry colours, the paper label.
+   The label's running stitch is sewn as things load. When the scene is ready the 3D camera starts on this exact view
+   (same scale, same place) and pulls back, so the hand-over can't be seen. Keep the numbers in step with the 3D book. */
+window.__intro = (() => {
+  const el = document.getElementById('intro'), bg = document.getElementById('introBg'), lc = document.getElementById('introLabel'), msg = document.getElementById('introMsg');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let data = null, colors = [], told = false;                     // the entries arrive from the shelf; until then the cover has no band
+  const W = 15, H = 20, o = .45, K = 1024 / W, BW = W + o, BH = H + 2 * o, BHd = Math.round(BH * K);
+  const LW = Math.round(9.6 * K), LH = Math.round(5.3 * K), LX = BW / 2 + .25, LZ = -BH / 2 + BH * .34;
+  const SANS = '"Host Grotesk","Noto Sans SC",sans-serif', F = (w, s) => `${w} ${s}px ${SANS}`;
+  const LOOK = { paper: '#f4ebdb', ink: '#1f201c', mute: '#6c6a60', cloth: [.88, .93, .99], linen: [1.056, 1.03, .995] };   // sampled from the lit 3D render
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  /* plain-weave tile, the same recipe as the 3D cloth, kept small */
+  const tile = (n, warp, weft, gain, cell = 8) => {
+    const size = n * cell, c = document.createElement('canvas'); c.width = c.height = size;
+    const x = c.getContext('2d'), im = x.createImageData(size, size), cw = hex(warp), cf = hex(weft);
+    const h1 = (i, s) => { let h = (Math.imul(i + 7, 374761393) + Math.imul(s, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const prof = q => { const a = (q - .5) / .46; return a * a < 1 ? Math.sqrt(1 - a * a) : 0; };
+    for (let y = 0; y < size; y++) for (let X = 0; X < size; X++) {
+      const i = X / cell | 0, j = y / cell | 0, fx = (X % cell + .5) / cell, fy = (y % cell + .5) / cell, up = (i + j) % 2 === 0, sw = h1(i, 1), sf = h1(j, 2);
+      const hw = prof(fx) * (up ? .62 + .38 * Math.sin(Math.PI * fy) : .3 + .1 * Math.sin(Math.PI * fy)) * (.88 + .24 * sw);
+      const hf = prof(fy) * (up ? .3 + .1 * Math.sin(Math.PI * fx) : .62 + .38 * Math.sin(Math.PI * fx)) * (.88 + .24 * sf);
+      const onW = hw >= hf, hh = Math.max(hw, hf), tone = .94 + .12 * (onW ? sw : sf), col = onW ? cw : cf, k = (y * size + X) * 4;
+      for (let q = 0; q < 3; q++) im.data[k + q] = Math.min(255, col[q] * tone * (.78 + .32 * (.42 + .58 * hh)) * (gain[q] ?? gain));
+      im.data[k + 3] = 255;
+    }
+    x.putImageData(im, 0, 0); return c;
+  };
+  const clothT = tile(32, '#323f66', '#232d4c', LOOK.cloth), shadeT = tile(32, '#e6e6e6', '#cfcfcf', 1, 4), linenT = tile(40, '#ddd5c3', '#cbc2ad', LOOK.linen, 6);
+  const pinked = (x, X, Y, w, h, t, d) => {
+    x.beginPath(); x.moveTo(X, Y);
+    for (let i = 0; i <= w / t; i++) x.lineTo(X + Math.min(i * t, w), Y + (i % 2 ? d : 0));
+    for (let i = 0; i <= h / t; i++) x.lineTo(X + w - (i % 2 ? d : 0), Y + Math.min(i * t, h));
+    for (let i = 0; i <= w / t; i++) x.lineTo(X + w - Math.min(i * t, w), Y + h - (i % 2 ? d : 0));
+    for (let i = 0; i <= h / t; i++) x.lineTo(X + (i % 2 ? d : 0), Y + h - Math.min(i * t, h));
+    x.closePath();
+  };
+  /* a running stitch in orange thread; k stitches sewn, the last one still being pulled through (same as the 3D label) */
+  const stitchRow = (x, w, y, k = 38) => {
+    const n = 38, pitch = 14, len = 8, x0 = (w - ((n - 1) * pitch + len)) / 2;
+    x.save(); x.lineCap = 'round';
+    for (let i = 0; i < n && i < k; i++) {
+      const a = x0 + i * pitch, f = Math.min(1, k - i), e = a + len * f;
+      x.fillStyle = 'rgba(70,48,28,.24)'; x.beginPath(); x.arc(a, y + .4, 2, 0, 7); if (f === 1) x.arc(a + len, y + .4, 2, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(96,40,12,.28)'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(a, y + 1.2); x.lineTo(e, y + 1.2); x.stroke();
+      x.strokeStyle = '#f2581e'; x.lineWidth = 3; x.beginPath(); x.moveTo(a, y); x.lineTo(e, y); x.stroke();
+      x.strokeStyle = 'rgba(255,226,204,.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(a + .6, y - .7); x.lineTo(Math.max(a + .6, e - .6), y - .7); x.stroke();
+      if (f < 1) { x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(e + .5, y - .4, 1.3, 0, 7); x.fill(); }   // the needle's glint
+    }
+    x.restore();
+  };
+  const bx = bg.getContext('2d'), lx = lc.getContext('2d');
+  let ppc = 1, dpr = 1, Wl = 0, Hl = 0;
+  const drawBg = () => {
+    const x = bx, w = innerWidth, h = innerHeight, X0 = w / 2 - LX * ppc, Y0 = h / 2 - (LZ + BH / 2) * ppc, cw = BW * ppc, ch = BH * ppc, d = ppc / K;
+    const pat = (t, cm, ox, oy) => { const p = x.createPattern(t, 'repeat'); p.setTransform(new DOMMatrix().translate(ox, oy).scale(cm * ppc / t.width)); return p; };
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = pat(linenT, 5, 0, 0); x.fillRect(0, 0, w, h);
+    x.save(); x.shadowColor = 'rgba(40,30,18,.32)'; x.shadowBlur = 1.8 * ppc; x.shadowOffsetX = 1.6 * ppc; x.shadowOffsetY = -.9 * ppc;
+    x.fillStyle = '#1b2236'; x.beginPath(); x.roundRect(X0, Y0, cw, ch, .08 * ppc); x.fill(); x.restore();
+    x.save(); x.beginPath(); x.roundRect(X0, Y0, cw, ch, .08 * ppc); x.clip();
+    x.fillStyle = pat(clothT, 2.4, X0, Y0 + ch); x.fillRect(X0, Y0, cw, ch);
+    const band = data ? ['#ff5a1f', ...colors, '#ff5a1f'] : [];
+    band.forEach((c, i) => {
+      const hh = (i === 0 || i === band.length - 1 ? 8 : 26) * d, y = Y0 + (BHd * .7 + (i === 0 ? 0 : 22 + (i - 1) * 40)) * d;
+      x.fillStyle = c; x.fillRect(X0, y, cw, hh);
+      x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = .75; x.fillStyle = pat(shadeT, 1.6, X0, Y0); x.fillRect(X0, y, cw, hh); x.restore();
+    });
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(X0 + 1.05 * ppc, Y0, 5 * d, ch); x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(X0 + 1.05 * ppc + 5 * d, Y0, 3 * d, ch);
+    x.restore();
+  };
+  let cnt = 0, ent = reduce ? 1 : 0, dp = 0, target = .12, fonts = false, last = performance.now(), live = true, born = 0, wait = null;
+  const drawLabel = () => {
+    const x = lx, s = Wl / LW * dpr, a = t0 => Math.max(0, Math.min(1, (ent - t0) / .55));
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, lc.width, lc.height); x.setTransform(s, 0, 0, s, 0, 0);
+    pinked(x, 0, 0, LW, LH, 16, 10); x.fillStyle = LOOK.paper; x.fill();
+    if (!fonts) return;
+    x.textAlign = 'center';
+    x.globalAlpha = a(0); x.fillStyle = LOOK.mute; x.font = F(500, 24); x.fillText('样布册 · 第一册', LW / 2, 92);
+    x.globalAlpha = a(.18); x.fillStyle = LOOK.ink; x.font = F(900, 66); x.fillText('网站灵感收藏', LW / 2, 196 + 8 * (1 - a(.18)) ** 3);
+    if (data) { x.globalAlpha = Math.min(a(.36), cnt); x.fillStyle = LOOK.mute; x.font = F(500, 24); x.fillText(`2026 · ${data.length} 样`, LW / 2, 290); }
+    x.globalAlpha = 1; stitchRow(x, LW, 236, dp * 38);
+  };
+  const layout = () => {
+    const pt = innerWidth / innerHeight < .85;
+    Wl = Math.min(innerWidth * (pt ? .84 : .66), innerHeight * .62 * LW / LH); Hl = Wl * LH / LW; ppc = Wl / 9.6; dpr = Math.min(devicePixelRatio || 1, 2);
+    bg.width = Math.round(innerWidth * dpr); bg.height = Math.round(innerHeight * dpr); bg.style.width = innerWidth + 'px'; bg.style.height = innerHeight + 'px';
+    lc.width = Math.round(Wl * dpr); lc.height = Math.round(Hl * dpr); lc.style.width = Wl + 'px'; lc.style.height = Hl + 'px';
+    drawBg(); drawLabel();
+  };
+  const ready = () => fonts && ent >= 1 && dp >= 1 && performance.now() - born > (reduce ? 0 : 700);
+  const tick = now => {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (fonts && ent < 1) ent = Math.min(1, ent + dt / 1.1);
+    if (data && cnt < 1) cnt = reduce ? 1 : Math.min(1, cnt + dt / .5);
+    if (dp < target) dp = reduce ? target : Math.min(target, dp + Math.max((target - dp) * dt * 3.2, dt * .35));
+    drawLabel();
+    if (wait && ready()) { wait(); wait = null; }
+    if (live) requestAnimationFrame(tick);
+  };
+  layout(); addEventListener('resize', layout);
+  requestAnimationFrame(() => { lc.classList.add('in'); born = performance.now(); });
+  Promise.race([Promise.all([document.fonts.load(F(900, 66), '网站灵感收藏'), document.fonts.load(F(500, 24), '样布册·第一册2026 0123456789样')]), new Promise(r => setTimeout(r, 2500))])
+    .catch(() => {}).then(() => { fonts = true; });
+  requestAnimationFrame(tick);
+  const tell = t => { told = true; msg.hidden = false; msg.textContent = t; };
+  window.__shelf.ready.then(r => {
+    if (r.error) return tell(r.error);
+    data = r.items; colors = data.map(d => /^#[0-9a-f]{6}$/i.test(String(d && d.color)) ? d.color : '#8a8a80'); drawBg();
+  });
+  setTimeout(() => { if (!told && !document.body.classList.contains('ready')) tell('3D 没加载出来，刷新再试'); }, 25000);
+  return {
+    progress: v => { target = Math.max(target, Math.min(1, +v || 0)); },
+    layout: () => ({ ppc }),
+    done: () => new Promise(r => { if (ready()) r(); else wait = r; }),
+    cut: () => { el.classList.add('gone'); setTimeout(() => { if (el.classList.contains('gone')) { el.hidden = true; live = false; } }, reduce ? 0 : 650); },
+    show: () => {                                  // replay: fade back to the close-up, finished label and all
+      fonts = true; ent = 1; dp = target = 1; el.hidden = false; drawLabel();
+      if (!live) { live = true; last = performance.now(); requestAnimationFrame(tick); }
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('gone')));
+      return new Promise(r => setTimeout(r, reduce ? 0 : 620));
+    }
+  };
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+{
+const $ = id => document.getElementById(id);
+const setP = v => window.__intro && window.__intro.progress(v);
+setP(.25);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* entries: the shelf's live collection, newest first (the loader shows why if it can't be read, and nothing is built) */
+const okColor = c => /^#[0-9a-fA-F]{6}$/.test(String(c)) ? c : '#8a8a80';
+const okMedia = s => /^media\/[\w.-]+\.(mp4|webm|jpe?g|png|webp)$/i.test(String(s || '')) || /^\/_blob\//.test(String(s || ''));
+const norm = d => {
+  const it = { id: String(d.id) };
+  ['title', 'kind', 'note', 'use', 'prompt', 'url', 'added'].forEach(k => { it[k] = d[k] == null ? '' : String(d[k]); });
+  it.color = okColor(d.color); it.tags = Array.isArray(d.tags) ? d.tags.map(String) : [];
+  it.media = (Array.isArray(d.media) ? d.media : []).filter(m => m && okMedia(m.src) && (!m.poster || okMedia(m.poster)));
+  return it;
+};
+const shelf = await window.__shelf.ready;
+if (shelf.error) await new Promise(() => {});
+const items = shelf.items.map(norm);
+$('count').textContent = `${items.length} 样`;
+
+/* book dimensions, in centimetres */
+const N = items.length, L = N + 1, maxF = N;   // leaves: contents + one per entry; spread f shows entry f
+const W = 15, H = 20, o = .45, b = .32, Tb = 1.5, e = .014, s0 = 1.8, SX = 56, SZ = 14;
+const clamp = (v, a, z) => Math.min(z, Math.max(a, v));
+const lerp = (a, z, t) => a + (z - a) * t;
+const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+const sm = (a, z, v) => { const t = clamp((v - a) / (z - a), 0, 1); return t * t * (3 - 2 * t); };
+const g = u => 1 - (1 - u) ** 3;                // paper diving into the binding
+
+/* ---------- printed matter: everything below is drawn in "design px", 1024 across a page ---------- */
+const INK = '#1f201c', MUTE = '#6c6a60', LINE = '#dcd6c6', PAPER = '#f8f6ef', PAPER2 = '#efebdf', CLOTH = '#27324d', RIBBON = '#ff5a1f';
+const K = 1024 / W, PW = 1024, PH = Math.round(H * K), BW = Math.round((W + o) * K), BH = Math.round((H + 2 * o) * K);
+const S = Math.max(screen.width, screen.height) < 900 ? .75 : 1;          // phones get lighter page textures
+const SANS = '"Host Grotesk","Noto Sans SC",sans-serif', F = (w, s) => `${w} ${s}px ${SANS}`;
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const shadeHex = (h, a) => { const t = a < 0 ? 0 : 255, p = Math.abs(a); return 'rgb(' + hexRgb(h).map(v => Math.round(v + (t - v) * p)).join(',') + ')'; };
+const canvas2 = (w, h, s = S) => { const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); const x = c.getContext('2d'); x.setTransform(s, 0, 0, s, 0, 0); return [c, x]; };
+
+/* hashed noise, periodic so tiles repeat without seams */
+const hash = (x, y, s = 0) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+const wrapI = (q, p) => ((q % p) + p) % p;
+const vn1 = (i, t, p, s) => { const a = Math.floor(t), w = sm(0, 1, t - a); return lerp(hash(i, wrapI(a, p), s), hash(i, wrapI(a + 1, p), s), w); };
+const vn2 = (x, y, p, s) => { const a = Math.floor(x), c = Math.floor(y), u = sm(0, 1, x - a), v = sm(0, 1, y - c), h = (i, j) => hash(wrapI(i, p), wrapI(j, p), s); return lerp(lerp(h(a, c), h(a + 1, c), u), lerp(h(a, c + 1), h(a + 1, c + 1), u), v); };
+const toNormal = (hgt, size, amp) => {
+  const [c] = canvas2(size, size, 1), x = c.getContext('2d'), im = x.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let X = 0; X < size; X++) {
+    const at = (i, j) => hgt[wrapI(j, size) * size + wrapI(i, size)];
+    let nx = (at(X - 1, y) - at(X + 1, y)) * amp, ny = (at(X, y + 1) - at(X, y - 1)) * amp; const l = Math.hypot(nx, ny, 1), k = (y * size + X) * 4;
+    im.data[k] = (nx / l * .5 + .5) * 255; im.data[k + 1] = (ny / l * .5 + .5) * 255; im.data[k + 2] = (1 / l * .5 + .5) * 255; im.data[k + 3] = 255;
+  }
+  x.putImageData(im, 0, 0); return c;
+};
+/* plain weave: colour tile, a grey shade tile (to weave painted colour) and a normal tile */
+const weave = ({ size = 512, n = 32, warp, weft, slub = .2, fuzz = .08, amp = 3, seed = 1 }) => {
+  const cell = size / n, hgt = new Float32Array(size * size), cw = hexRgb(warp), cf = hexRgb(weft);
+  const [col] = canvas2(size, size, 1), [shd] = canvas2(size, size, 1);
+  const ci = col.getContext('2d').createImageData(size, size), si = shd.getContext('2d').createImageData(size, size);
+  const prof = q => { const a = (q - .5) / .46; return a * a < 1 ? Math.sqrt(1 - a * a) : 0; };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = Math.floor(x / cell), j = Math.floor(y / cell), fx = x / cell - i, fy = y / cell - j, up = (i + j) % 2 === 0;
+    const sw = vn1(i, y / (cell * 4), n / 4, seed), sf = vn1(j + 999, x / (cell * 4), n / 4, seed);
+    const hw = prof(fx) * (up ? .62 + .38 * Math.sin(Math.PI * fy) : .3 + .1 * Math.sin(Math.PI * fy)) * (.88 + .24 * sw);
+    const hf = prof(fy) * (up ? .3 + .1 * Math.sin(Math.PI * fx) : .62 + .38 * Math.sin(Math.PI * fx)) * (.88 + .24 * sf);
+    const onW = hw >= hf, h = Math.max(hw, hf), k = y * size + x, s = onW ? sw : sf;
+    hgt[k] = h;
+    const tone = (1 - slub / 2 + slub * s) * (1 + fuzz * (hash(x, y, seed + 3) - .5)), lit = .42 + .58 * h, c = onW ? cw : cf;
+    for (let q = 0; q < 3; q++) ci.data[k * 4 + q] = clamp(c[q] * tone * (.78 + .32 * lit), 0, 255);
+    ci.data[k * 4 + 3] = 255;
+    const gy = clamp(255 * tone * (.62 + .38 * lit), 0, 255); si.data[k * 4] = si.data[k * 4 + 1] = si.data[k * 4 + 2] = gy; si.data[k * 4 + 3] = 255;
+  }
+  col.getContext('2d').putImageData(ci, 0, 0); shd.getContext('2d').putImageData(si, 0, 0);
+  return { col, shd, nrm: toNormal(hgt, size, amp) };
+};
+/* paper: mottled, with a few fibres, plus a fine tooth for the normal map */
+const paperTile = (() => {
+  const size = 256, hgt = new Float32Array(size * size), [c, x] = canvas2(size, size, 1), im = x.createImageData(size, size), base = hexRgb(PAPER);
+  for (let y = 0; y < size; y++) for (let X = 0; X < size; X++) {
+    const m = vn2(X / 32, y / 32, 8, 5) * .6 + vn2(X / 8, y / 8, 32, 6) * .4, t = hash(X, y, 9), k = y * size + X;
+    hgt[k] = m * .6 + t * .4;
+    const v = 1 - .035 * (m - .5) - .025 * (t - .5);
+    for (let q = 0; q < 3; q++) im.data[k * 4 + q] = clamp(base[q] * v, 0, 255); im.data[k * 4 + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  for (let i = 0; i < 70; i++) {     // fibres, wrapped at the tile edge
+    const X = hash(i, 1, 11) * size, y = hash(i, 2, 11) * size, a = hash(i, 3, 11) * Math.PI, l = 6 + hash(i, 4, 11) * 18;
+    x.strokeStyle = hash(i, 5, 11) > .5 ? 'rgba(120,105,80,.10)' : 'rgba(255,255,255,.35)'; x.lineWidth = .7;
+    for (const [dx, dy] of [[0, 0], [size, 0], [-size, 0], [0, size], [0, -size]]) { x.beginPath(); x.moveTo(X + dx, y + dy); x.quadraticCurveTo(X + dx + Math.cos(a) * l * .5 + 2, y + dy + Math.sin(a) * l * .5, X + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l); x.stroke(); }
+  }
+  return { col: c, nrm: toNormal(hgt, size, 1.2) };
+})();
+setP(.35);
+
+/* text */
+const TOK = /[A-Za-z0-9@#$%&*+=_.,:;!?'"()\[\]{}\/\\|~^<>-]+|\s+|[\s\S]/gu, NOSTART = '，。、；：！？）」』”’》,.;:!?)';
+/* wrap into lines; each line remembers what joined it to the next (a space, nothing, or a real line break), so copied text reads as written */
+const wrap = (x, text, maxW) => {
+  const out = [];
+  for (const para of String(text || '').split('\n')) {
+    let line = '';
+    for (let tok of para.match(TOK) || []) {
+      if (!line && /^\s+$/.test(tok)) continue;
+      if (x.measureText(line + tok).width <= maxW || (NOSTART.includes(tok) && line)) { line += tok; continue; }
+      if (line) { out.push({ t: line.trimEnd(), sep: line !== line.trimEnd() || /^\s+$/.test(tok) ? ' ' : '' }); line = ''; }
+      if (/^\s+$/.test(tok)) continue;
+      while (x.measureText(tok).width > maxW) { let i = 1; while (i < tok.length && x.measureText(tok.slice(0, i + 1)).width <= maxW) i++; out.push({ t: tok.slice(0, i), sep: '' }); tok = tok.slice(i); }
+      line = tok;
+    }
+    out.push({ t: line.trimEnd(), sep: '\n' });
+  }
+  return out;
+};
+const fitLine = (x, s, maxW) => { if (x.measureText(s).width <= maxW) return s; while (s && x.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; };
+/* draw a line of text and, unless it is chrome, note it for the selectable layer */
+const put = (pg, x, s, X, Y, sep = '\n', href = '') => { x.fillText(s, X, Y); if (pg && s) pg.runs.push({ s, X, Y, font: x.font, align: x.textAlign, sep, href }); };
+const lines = (pg, x, ls, X, Y, lh, max, maxW) => {
+  const n = Math.min(ls.length, max);
+  for (let i = 0; i < n; i++) {
+    let s = ls[i].t; const cut = i === n - 1 && ls.length > n;
+    if (cut) { while (s && x.measureText(s + '…').width > maxW) s = s.slice(0, -1); s += '…'; }
+    put(pg, x, s, X, Y + i * lh, cut || i === n - 1 ? '\n' : ls[i].sep);
+  }
+  return n * lh;
+};
+
+/* images */
+const imgs = new Map();
+/* opened straight from disk (file://) the browser counts every picture as another site's and refuses it as a WebGL texture,
+   so there the pages keep their woven swatch instead of a screenshot */
+const fromDisk = location.protocol === 'file:';
+const loadImg = src => new Promise(r => { if (src && fromDisk) imgs.set(src, null); if (!src || imgs.has(src)) return r(); const i = new Image(); const done = () => { imgs.set(src, i.naturalWidth ? i : null); r(); }; i.onload = i.onerror = done; i.src = src; setTimeout(r, 8000); });
+const cover = (x, img, X, Y, w, h) => { const s = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * s, ih = img.naturalHeight * s; x.drawImage(img, X + (w - iw) / 2, Y + (h - ih) / 2, iw, ih); };
+
+/* wait for type and pictures, then weave */
+const allText = items.map(it => [it.title, it.kind, it.note, it.use, it.prompt, it.url, it.added, ...it.tags].join(' ')).join(' ') + '目录样布册第一册网站灵感收藏提示词复制已复制没复制上0123456789·/→…';
+await Promise.race([Promise.all([...['400', '500', '700', '800', '900'].map(w => document.fonts.load(F(w, 24), allText).catch(() => {})),
+  ...items.flatMap(it => it.media.map(m => loadImg(m.poster || (m.type === 'image' ? m.src : ''))))]), new Promise(r => setTimeout(r, 9000))]);
+setP(.6);
+const cloth = weave({ n: 32, warp: '#323f66', weft: '#232d4c', slub: .26, fuzz: .1, amp: 2.6, seed: 2 });
+const linen = weave({ n: 40, warp: '#ddd5c3', weft: '#cbc2ad', slub: .38, fuzz: .12, amp: 2.2, seed: 7 });
+setP(.75);
+const CLOTH_TILE = 2.4;                     // cm of cloth per tile: about 13 threads a centimetre
+/* oy: tiles start at the canvas bottom, where the texture's v = 0, so they line up with the normal map */
+const pat = (x, cv, cm, oy = 0) => { const p = x.createPattern(cv, 'repeat'), s = cm * K / cv.width; p.setTransform(new DOMMatrix().translate(0, oy).scale(s)); return p; };
+const paperBg = (x, w, h) => { x.fillStyle = pat(x, paperTile.col, 3.75, h); x.fillRect(0, 0, w, h); };
+const woven = (x, X, Y, w, h, a = .55) => { x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = a; x.fillStyle = pat(x, cloth.shd, 1.6); x.fillRect(X, Y, w, h); x.restore(); };
+const pinked = (x, X, Y, w, h, t = 8, d = 6) => {
+  x.beginPath(); x.moveTo(X, Y);
+  for (let i = 0; i <= w / t; i++) x.lineTo(X + Math.min(i * t, w), Y + (i % 2 ? d : 0));
+  for (let i = 0; i <= h / t; i++) x.lineTo(X + w - (i % 2 ? d : 0), Y + Math.min(i * t, h));
+  for (let i = 0; i <= w / t; i++) x.lineTo(X + w - Math.min(i * t, w), Y + h - (i % 2 ? d : 0));
+  for (let i = 0; i <= h / t; i++) x.lineTo(X + (i % 2 ? d : 0), Y + h - Math.min(i * t, h));
+  x.closePath();
+};
+const swatch = (x, X, Y, w, h, hex) => { x.save(); pinked(x, X, Y, w, h); x.clip(); x.fillStyle = shadeHex(hex, .12); x.fillRect(X, Y, w, h); woven(x, X, Y, w, h, .7); x.restore(); };
+
+/* ---------- renderer, light, table ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .95;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.prepend(renderer.domElement);
+renderer.domElement.tabIndex = 0; renderer.domElement.setAttribute('aria-label', '样布册');
+const aniso = renderer.capabilities.getMaxAnisotropy();
+const tex = (cv, { srgb = true, rep = [1, 1], wrap: wr = true } = {}) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wr) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = aniso; return t; };
+const scene = new THREE.Scene();
+const bgTex = new THREE.Color(0xc9c1ae), bgClay = new THREE.Color(0xcdc8bd);
+scene.background = bgTex; scene.fog = new THREE.Fog(bgTex, 90, 190);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .45;
+const sun = new THREE.DirectionalLight(0xfff2e2, 2.5);
+sun.position.set(-22, 30, 12); sun.castShadow = true;
+sun.shadow.mapSize.setScalar(S < 1 ? 2048 : 4096); sun.shadow.radius = 2.5; Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 120 });
+sun.shadow.bias = -.0004; sun.shadow.normalBias = .14;
+scene.add(sun);
+
+/* materials: each surface has a textured look and a clay look */
+const CLAY = {
+  table: new THREE.MeshStandardMaterial({ color: 0xcdc8bd, roughness: 1 }),
+  board: new THREE.MeshStandardMaterial({ color: 0xd6d1c5, roughness: .72 }),
+  spine: new THREE.MeshStandardMaterial({ color: 0xcfc9bc, roughness: .75, side: THREE.DoubleSide }),
+  block: new THREE.MeshStandardMaterial({ color: 0xeeebe4, roughness: .95, side: THREE.DoubleSide }),
+  front: new THREE.MeshStandardMaterial({ color: 0xf8f6f1, roughness: .95, side: THREE.FrontSide, shadowSide: THREE.DoubleSide }),
+  back: new THREE.MeshStandardMaterial({ color: 0xf8f6f1, roughness: .95, side: THREE.BackSide }),
+  ribbon: new THREE.MeshStandardMaterial({ color: 0xe9e5dc, roughness: .6, side: THREE.DoubleSide })
+};
+const linenN = tex(linen.nrm, { srgb: false, rep: [500 / 5, 500 / 5] });
+const TEX = { table: new THREE.MeshStandardMaterial({ map: tex(linen.col, { rep: [500 / 5, 500 / 5] }), normalMap: linenN, normalScale: new THREE.Vector2(.6, .6), roughness: .96 }) };
+const clothMat = (rx, ry) => new THREE.MeshStandardMaterial({ map: tex(cloth.col, { rep: [rx, ry] }), normalMap: tex(cloth.nrm, { srgb: false, rep: [rx, ry] }), normalScale: new THREE.Vector2(.9, .9), roughness: .86 });
+const paperN = (rx, ry) => tex(paperTile.nrm, { srgb: false, rep: [rx, ry] });
+const table = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), TEX.table);
+table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
+const book = new THREE.Group(); book.rotation.y = -.04; scene.add(book);
+
+/* soft contact shadow under the book */
+const blobTex = (() => { const [cv, x] = canvas2(128, 128, 1); const gr = x.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(40,30,18,.45)'); gr.addColorStop(1, 'rgba(40,30,18,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv); })();
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = .01; book.add(blob);
+
+/* ---------- pages ---------- */
+const pages = [];   // 1 endpaper, 2 contents, 3+2k entry k left, 4+2k entry k right
+const mstate = items.map(() => ({ i: 0, auto: true, copied: '', ps: 0, pt: 0, snap: false }));   // ps/pt: prompt scroll, now and target
+const mkPage = (idx, w, h, draw, mirror = false) => {
+  const [cv, x] = canvas2(w, h), t = tex(cv, { wrap: mirror });
+  if (mirror) { t.repeat.x = -1; t.offset.x = 1; }
+  const pg = { idx, cv, x, tex: t, w, h, hits: [], runs: [], hover: -1 };
+  pg.draw = () => { x.setTransform(S, 0, 0, S, 0, 0); pg.hits = []; pg.runs = []; pg.clip = null; draw(pg, x); t.needsUpdate = true; if (pg.sync) pg.sync(); };
+  pages[idx] = pg; return pg;
+};
+const coverArt = () => {
+  const [cv, x] = canvas2(BW, BH);
+  x.fillStyle = pat(x, cloth.col, CLOTH_TILE, BH); x.fillRect(0, 0, BW, BH);
+  const y0 = BH * .7, sh = 26, gap = 14;                       // the entries woven in as a band of weft stripes
+  [RIBBON, ...items.map(it => it.color), RIBBON].forEach((c, i) => { const hh = i === 0 || i === items.length + 1 ? 8 : sh; const y = y0 + (i === 0 ? 0 : 8 + gap + (i - 1) * (sh + gap)); x.fillStyle = c; x.fillRect(0, y, BW, hh); woven(x, 0, y, BW, hh, .75); });
+  x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(1.05 * K, 0, 5, BH); x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(1.05 * K + 5, 0, 3, BH);   // the joint groove
+  return tex(cv, { wrap: false });
+};
+const endDraw = (pg, x) => {
+  x.fillStyle = pat(x, cloth.col, CLOTH_TILE, BH); x.fillRect(0, 0, BW, BH);   // cloth turned in round the paste-down
+  const X0 = .62 * K, Y0 = .62 * K, w = BW - X0, h = BH - 2 * Y0;   // turn-in wider than the board's overhang, so its edge shows cloth
+  x.save(); x.beginPath(); x.rect(X0, Y0, w, h); x.clip(); paperBg(x, BW, BH); x.fillStyle = 'rgba(233,226,208,.55)'; x.fillRect(0, 0, BW, BH);
+  // every sample in the book, cut small and laid out in rows
+  const n = items.length, cols = n ? items.map(i => i.color) : ['#3d4f7a', '#b9804f', '#5b6b4e'], cw = 88, ch = 64, gx = 30, gy = 34;
+  for (let r = 0; Y0 + 40 + r * (ch + gy) < Y0 + h; r++) for (let q = 0; X0 + 38 + q * (cw + gx) < X0 + w; q++) {
+    const k = (q + r * 3) % cols.length, X = X0 + 38 + q * (cw + gx) + (r % 2) * (cw + gx) / 2 - (cw + gx) / 4, Y = Y0 + 40 + r * (ch + gy);
+    x.save(); x.shadowColor = 'rgba(40,30,10,.2)'; x.shadowBlur = 4; x.shadowOffsetY = 2; pinked(x, X, Y, cw, ch, 8, 5); x.fillStyle = cols[k]; x.fill(); x.restore();
+    swatch(x, X, Y, cw, ch, cols[k]);
+    if (n) pg.hits.push({ x: X - 6, y: Y - 6, w: cw + 12, h: ch + 12, act: 'go', k, tip: items[k].title });
+  }
+  x.restore();
+  x.fillStyle = 'rgba(0,0,0,.14)'; x.fillRect(X0, Y0, w, 2); x.fillRect(X0, Y0, 2, h); x.fillRect(X0, Y0 + h - 2, w, 2);
+};
+const tocDraw = (pg, x) => {
+  paperBg(x, PW, PH);
+  x.fillStyle = INK; x.font = F(800, 64); x.fillText('目录', 80, 168);
+  items.forEach((it, k) => {
+    const y = 290 + k * 100, num = String(k + 1);
+    x.fillStyle = it.color; x.beginPath(); x.roundRect(80, y - 26, 28, 28, 5); x.fill();
+    x.font = F(400, 26); const nw = x.measureText(num).width;
+    x.font = F(700, 34); const t = fitLine(x, it.title, PW - 300 - nw), tw = x.measureText(t).width;
+    x.fillStyle = INK; x.fillText(t, 130, y);
+    if (pg.hover === k) { x.fillStyle = it.color; x.fillRect(130, y + 10, tw, 4); }
+    x.fillStyle = '#cfc8b6'; for (let d = 130 + tw + 20; d < PW - 96 - nw; d += 13) x.fillRect(d, y - 4, 4, 4);
+    x.font = F(400, 26); x.fillStyle = MUTE; x.textAlign = 'right'; x.fillText(num, PW - 80, y); x.textAlign = 'left';
+    x.fillStyle = '#e6e1d4'; x.fillRect(80, y + 36, PW - 160, 2);
+    pg.hits.push({ x: 70, y: y - 60, w: PW - 140, h: 100, act: 'go', k });
+  });
+  if (!items.length) { x.fillStyle = MUTE; x.font = F(400, 28); x.fillText('还没有收藏', 80, 260); }
+};
+const leftDraw = k => (pg, x) => {
+  const it = items[k], st = mstate[k], m = it.media[st.i];
+  paperBg(x, PW, PH);
+  x.font = F(400, 22); const dw = x.measureText(it.added).width;
+  x.fillStyle = MUTE; x.font = F(500, 24); put(pg, x, fitLine(x, it.kind, PW - 200 - dw), 80, 117);
+  x.font = F(400, 22); x.textAlign = 'right'; put(pg, x, it.added, PW - 80, 117); x.textAlign = 'left';
+  const VX = 80, VY = 172, VW = 864, VH = 540;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 24; x.shadowOffsetY = 10; x.fillStyle = '#121212'; x.beginPath(); x.roundRect(VX, VY, VW, VH, 10); x.fill(); x.restore();
+  x.save(); x.beginPath(); x.roundRect(VX, VY, VW, VH, 10); x.clip();
+  const im = m && imgs.get(m.poster || (m.type === 'image' ? m.src : ''));
+  if (im) cover(x, im, VX, VY, VW, VH); else { x.fillStyle = shadeHex(it.color, -.2); x.fillRect(VX, VY, VW, VH); swatch(x, VX + VW / 2 - 200, VY + VH / 2 - 140, 400, 280, it.color); }
+  x.restore();
+  const TW = 128, TH = 80, TY = VY + VH + 22;
+  it.media.slice(0, 6).forEach((mm, i) => {
+    const X = VX + i * (TW + 14), ti = imgs.get(mm.poster || (mm.type === 'image' ? mm.src : ''));
+    x.save(); x.globalAlpha = i === st.i ? 1 : .62; x.beginPath(); x.roundRect(X, TY, TW, TH, 6); x.clip(); x.fillStyle = '#222'; x.fillRect(X, TY, TW, TH); if (ti) cover(x, ti, X, TY, TW, TH); x.restore();
+    if (mm.type === 'video') { x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.arc(X + TW / 2, TY + TH / 2, 16, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(X + TW / 2 - 5, TY + TH / 2 - 8); x.lineTo(X + TW / 2 + 8, TY + TH / 2); x.lineTo(X + TW / 2 - 5, TY + TH / 2 + 8); x.fill(); }
+    if (i === st.i) { x.strokeStyle = it.color; x.lineWidth = 4; x.beginPath(); x.roundRect(X - 2, TY - 2, TW + 4, TH + 4, 7); x.stroke(); }
+    pg.hits.push({ x: X - 6, y: TY - 6, w: TW + 12, h: TH + 12, act: 'thumb', k, m: i });
+  });
+  let y = TY + (it.media.length ? TH + 96 : 40);
+  x.fillStyle = INK; x.font = F(800, 70); y += lines(pg, x, wrap(x, it.title, VW), VX, y, 78, 2, VW) - 78 + 52;
+  if (it.url) { x.fillStyle = MUTE; x.font = F(400, 24); put(pg, x, fitLine(x, it.url.replace(/^https?:\/\//, '').replace(/\/$/, ''), VW), VX, y, '\n', /^https:\/\//.test(it.url) ? it.url : ''); }
+  // the cloth sample glued at the foot of the page, in the colour picked for this entry
+  const SW = 230, SH = 160, SX0 = PW - 80 - SW, SY0 = PH - 96 - SH;
+  x.save(); x.shadowColor = 'rgba(40,30,10,.28)'; x.shadowBlur = 10; x.shadowOffsetY = 4; pinked(x, SX0, SY0, SW, SH, 10, 7); x.fillStyle = it.color; x.fill(); x.restore();
+  swatch(x, SX0, SY0, SW, SH, it.color);
+  x.fillStyle = MUTE; x.font = F(500, 22); x.textAlign = 'right'; put(pg, x, it.color.toUpperCase(), PW - 80, PH - 56); x.textAlign = 'left';
+};
+const rightDraw = k => (pg, x) => {
+  const it = items[k], st = mstate[k], X = 80, CW = 864;
+  paperBg(x, PW, PH);
+  x.font = F(800, 46); const tl = wrap(x, it.title, CW - 64).slice(0, 2);
+  x.font = F(500, 22); const chips = []; let cx = X + 30, cy = 0, rows = it.tags.length ? 1 : 0;
+  it.tags.forEach(t => { const w = x.measureText(t).width + 34; if (cx + w > X + CW - 30) { cx = X + 30; rows++; } chips.push([t, cx, rows - 1, w]); cx += w + 10; });
+  const lh = 40 + tl.length * 56 + (rows ? 14 + rows * 48 : 0) + 22;
+  x.fillStyle = PAPER2; x.beginPath(); x.roundRect(X, 80, CW, lh, 6); x.fill();
+  x.save(); x.setLineDash([12, 8]); x.strokeStyle = it.color; x.lineWidth = 3; x.strokeRect(X + 12, 92, CW - 24, lh - 24); x.restore();
+  x.fillStyle = INK; x.font = F(800, 46); tl.forEach((l, i) => put(pg, x, l.t, X + 32, 80 + 40 + 40 + i * 56, i === tl.length - 1 ? '\n' : l.sep));
+  const chipY = 80 + 40 + tl.length * 56 + 14;
+  x.font = F(500, 22); chips.forEach(([t, cx2, r, w], i) => { const yy = chipY + r * 48; x.fillStyle = PAPER; x.strokeStyle = it.color; x.lineWidth = 2; x.beginPath(); x.roundRect(cx2, yy, w, 38, 19); x.fill(); x.stroke(); x.fillStyle = INK; put(pg, x, t, cx2 + 17, yy + 27, i === chips.length - 1 ? '\n' : ' · '); });
+  let y = 80 + lh + 66;
+  const bottom = PH - 80, promptH = it.prompt ? 420 : 0;
+  if (it.note) { x.fillStyle = INK; x.font = F(400, 30); const nl = wrap(x, it.note, CW); const room = Math.max(2, Math.floor((bottom - promptH - y - (it.use ? 150 : 0)) / 52)); y += lines(pg, x, nl, X, y, 52, room, CW) + 8; }
+  if (it.use) {
+    x.font = F(400, 26); const ul = wrap(x, it.use, CW - 92).slice(0, 4), bh = 30 + ul.length * 44;
+    x.fillStyle = PAPER2; x.beginPath(); x.roundRect(X, y, CW, bh, [0, 6, 6, 0]); x.fill(); x.fillStyle = it.color; x.fillRect(X, y, 6, bh);
+    x.font = F(800, 28); x.fillText('→', X + 26, y + 46); x.fillStyle = INK; x.font = F(400, 26); ul.forEach((l, i) => put(pg, x, l.t, X + 70, y + 46 + i * 44, i === ul.length - 1 ? '\n' : l.sep)); y += bh + 34;
+  }
+  if (it.prompt) {
+    const top = Math.max(y, bottom - promptH - 120), hh = bottom - top;
+    x.strokeStyle = LINE; x.lineWidth = 2; x.fillStyle = PAPER; x.beginPath(); x.roundRect(X, top, CW, hh, 8); x.fill(); x.stroke();
+    x.save(); x.beginPath(); x.roundRect(X, top, CW, hh, 8); x.clip();
+    x.fillStyle = PAPER2; x.fillRect(X, top, CW, 64); x.fillStyle = LINE; x.fillRect(X, top + 64, CW, 2);
+    x.fillStyle = MUTE; x.font = F(700, 22); x.fillText('提示词', X + 22, top + 41);
+    const label = st.copied || '复制'; x.font = F(700, 20); const bw = x.measureText(label).width + 36;
+    x.fillStyle = INK; x.beginPath(); x.roundRect(X + CW - bw - 14, top + 12, bw, 40, 20); x.fill(); x.fillStyle = PAPER; x.fillText(label, X + CW - bw - 14 + 18, top + 39);
+    pg.hits.push({ x: X + CW - bw - 24, y: top + 2, w: bw + 20, h: 60, act: 'copy', k });
+    x.fillStyle = INK; x.font = F(400, 22);
+    if (st.plFor !== it.prompt) { st.plFor = it.prompt; st.pl = wrap(x, it.prompt, CW - 44); }
+    const pl = st.pl, vt = top + 66, vh = bottom - vt, max = Math.max(0, 104 + (pl.length - 1) * 38 + 34 - hh);
+    st.pt = Math.min(st.pt, max); st.ps = Math.min(st.ps, max); const ps = st.ps;
+    pg.scroll = { x: X, y: vt, w: CW, h: vh, k, max };                    // the prompt scrolls inside its box
+    x.save(); x.beginPath(); x.rect(X, vt + 2, CW, vh); x.clip();
+    pl.forEach((l, i) => { const yy = top + 104 + i * 38 - ps; if (yy > vt - 10 && yy < bottom + 30) x.fillText(l.t, X + 22, yy); });
+    pg.clip = { x: X, y: vt + 2, w: CW, h: vh - 2, ps, font: x.font, lines: pl.map((l, i) => ({ s: l.t, X: X + 22, Y: top + 104 + i * 38, sep: l.sep })) };   // the text layer scrolls the same box
+    const fadeTo = (y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(248,246,239,0)'); g.addColorStop(1, 'rgba(248,246,239,1)'); x.fillStyle = g; x.fillRect(X + 2, Math.min(y0, y1), CW - 4, Math.abs(y1 - y0)); };
+    if (ps < max - 1) fadeTo(bottom - 90, bottom);
+    if (ps > 1) fadeTo(vt + 46, vt + 2);
+    if (max) {
+      const tx = X + CW - 14, ty = vt + 14, th = vh - 28, len = Math.max(48, th * vh / (vh + max));
+      x.fillStyle = 'rgba(40,30,10,.07)'; x.beginPath(); x.roundRect(tx, ty, 6, th, 3); x.fill();
+      x.fillStyle = 'rgba(40,30,10,.3)'; x.beginPath(); x.roundRect(tx, ty + (th - len) * ps / max, 6, len, 3); x.fill();
+    }
+    x.restore();
+    x.restore();
+  }
+};
+mkPage(1, BW, BH, endDraw);
+mkPage(2, PW, PH, tocDraw);
+items.forEach((_, k) => { mkPage(3 + 2 * k, PW, PH, leftDraw(k), true); mkPage(4 + 2 * k, PW, PH, rightDraw(k)); });
+pages.forEach(pg => pg && pg.draw());
+const blankTex = tex(paperTile.col, { rep: [4, 5.3] });
+const endRot = pages[1].tex; endRot.wrapS = endRot.wrapT = THREE.ClampToEdgeWrapping; endRot.center.set(.5, .5); endRot.rotation = Math.PI;   // inside of the turned front board
+const endBack = endRot.clone(); endBack.rotation = 0; endBack.repeat.x = -1;             // inside of the back board (hinge on the other side), mostly under the paper
+const coverTex = coverArt();
+setP(.9);
+
+/* ---------- the book ---------- */
+const clothBoard = clothMat((W + o) / CLOTH_TILE, (H + 2 * o) / CLOTH_TILE);
+const clothN = clothBoard.normalMap;
+const coverMat = new THREE.MeshStandardMaterial({ map: coverTex, normalMap: clothN, normalScale: new THREE.Vector2(.9, .9), roughness: .86 });
+const endMat = t => new THREE.MeshStandardMaterial({ map: t, normalMap: paperN(4, 5.3), normalScale: new THREE.Vector2(.25, .25), roughness: .9 });
+const boardGeo = new RoundedBoxGeometry(W + o, b, H + 2 * o, 3, .08); boardGeo.translate((W + o) / 2, b / 2, 0);
+const back = new THREE.Mesh(boardGeo); back.castShadow = back.receiveShadow = true; book.add(back);
+back.userData.tex = [clothBoard, clothBoard, endMat(endBack), clothBoard, clothBoard, clothBoard];
+const pivot = new THREE.Group(); book.add(pivot);
+const front = new THREE.Mesh(boardGeo); front.castShadow = front.receiveShadow = true; pivot.add(front);
+front.userData.tex = [clothBoard, clothBoard, coverMat, endMat(endRot), clothBoard, clothBoard];
+[back, front].forEach(m => { m.userData.clay = CLAY.board; });
+
+/* a running stitch in orange thread (the loader sews the same one as things load) */
+const stitchRow = (x, w, y, k = 38) => {
+  const n = 38, pitch = 14, len = 8, x0 = (w - ((n - 1) * pitch + len)) / 2;
+  x.save(); x.lineCap = 'round';
+  for (let i = 0; i < n && i < k; i++) {
+    const a = x0 + i * pitch, f = Math.min(1, k - i), e = a + len * f;
+    x.fillStyle = 'rgba(70,48,28,.24)'; x.beginPath(); x.arc(a, y + .4, 2, 0, 7); if (f === 1) x.arc(a + len, y + .4, 2, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(96,40,12,.28)'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(a, y + 1.2); x.lineTo(e, y + 1.2); x.stroke();
+    x.strokeStyle = '#f2581e'; x.lineWidth = 3; x.beginPath(); x.moveTo(a, y); x.lineTo(e, y); x.stroke();
+    x.strokeStyle = 'rgba(255,226,204,.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(a + .6, y - .7); x.lineTo(Math.max(a + .6, e - .6), y - .7); x.stroke();
+  }
+  x.restore();
+};
+/* the paper label, glued on the cover, pinked */
+const label = (() => {
+  const LW = Math.round(9.6 * K), LH = Math.round(5.3 * K), [cv, x] = canvas2(LW, LH, 1);
+  pinked(x, 0, 0, LW, LH, 16, 10); x.save(); x.clip(); x.fillStyle = pat(x, paperTile.col, 3.75); x.fillRect(0, 0, LW, LH); x.fillStyle = 'rgba(244,239,226,.55)'; x.fillRect(0, 0, LW, LH); x.restore();
+  x.textAlign = 'center'; x.fillStyle = MUTE; x.font = F(500, 24); x.fillText('样布册 · 第一册', LW / 2, 92);
+  x.fillStyle = INK; x.font = F(900, 66); x.fillText('网站灵感收藏', LW / 2, 196);
+  stitchRow(x, LW, 236);
+  x.fillStyle = MUTE; x.font = F(500, 24); x.fillText(`2026 · ${N} 样`, LW / 2, 290);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 5.3), new THREE.MeshStandardMaterial({ map: tex(cv, { wrap: false }), alphaTest: .5, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2; m.position.set((W + o) / 2 + .25, b + .004, -(H / 2 + o) + (H + 2 * o) * .34); m.receiveShadow = true; front.add(m); return m;
+})();
+
+/* spine: cloth from the back board round to the front board */
+const NS = 20, spinePos = new Float32Array((NS + 1) * 6), spineGeo = new THREE.BufferGeometry();
+spineGeo.setAttribute('position', new THREE.BufferAttribute(spinePos, 3));
+spineGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([...Array(NS + 1)].flatMap((_, i) => [i / NS * 2.6 / CLOTH_TILE, 0, i / NS * 2.6 / CLOTH_TILE, (H + 2 * o) / CLOTH_TILE])), 2));
+{ const ix = []; for (let i = 0; i < NS; i++) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } spineGeo.setIndex(ix); }
+const spine = new THREE.Mesh(spineGeo); spine.castShadow = true; spine.frustumCulled = false; book.add(spine);
+spine.userData = { clay: CLAY.spine, tex: Object.assign(clothMat(1, 1), { side: THREE.DoubleSide }) };
+
+/* paper block on each side; its edges show the stacked sheets */
+const blockGeo = side => {
+  const sh = new THREE.Shape(), r = .22;
+  sh.moveTo(0, 0);
+  for (let s = W / SX; ; s += W / SX) { sh.lineTo(side * s, g(Math.min(s / s0, 1))); if (s >= s0) break; }   // same steps as the pages, so it can't poke through them
+  sh.lineTo(side * (W - r), 1);
+  for (let i = 1; i <= 6; i++) { const a = Math.PI / 2 * i / 6; sh.lineTo(side * (W - r + Math.sin(a) * r), 1 - r + Math.cos(a) * r); }
+  sh.lineTo(side * W, 0); sh.lineTo(0, 0);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: H, bevelEnabled: false, curveSegments: 1 }); geo.translate(0, 0, -H / 2); return geo;
+};
+const blockTex = new THREE.MeshStandardMaterial({ color: 0xf2eee3, roughness: .95, side: THREE.DoubleSide });
+blockTex.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPw; varying vec3 vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPw = (modelMatrix * vec4(transformed, 1.)).xyz; vNw = normalize(mat3(modelMatrix) * objectNormal);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPw; varying vec3 vNw;').replace('#include <color_fragment>', `#include <color_fragment>
+    float yy = vPw.y * 22., aa = fwidth(yy), d = abs(fract(yy) - .5) * 2.;
+    float sheet = smoothstep(1. - max(.4, aa * 2.), 1., d) * (1. - smoothstep(.35, .9, aa));      // fine lines of stacked sheets, gone when too small to draw
+    float tone = .5 + .5 * sin(vPw.y * 7.3 + sin(vPw.z * .9) * 1.7);
+    diffuseColor.rgb *= mix((1. - .1 * sheet) * (.97 + .03 * tone), 1., smoothstep(.5, .8, abs(vNw.y)));`);
+};
+const blockR = new THREE.Mesh(blockGeo(1)), blockL = new THREE.Mesh(blockGeo(-1));
+[blockR, blockL].forEach(m => { m.position.y = b; m.castShadow = m.receiveShadow = true; m.userData = { clay: CLAY.block, tex: blockTex }; book.add(m); });
+
+/* a left page can print a playing video into its viewer, so the picture bends and turns with the paper */
+const VR = [80, 172, 864, 540];
+const withVideo = mat => {
+  const u = mat.userData; u.vid = { value: null }; u.on = { value: 0 }; u.asp = { value: 1.6 };
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uVid: u.vid, uVidOn: u.on, uVidA: u.asp });
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform sampler2D uVid; uniform float uVidOn, uVidA;
+      vec3 vidLin(vec3 c) { return mix(c * .0773993808, pow(c * .9478672986 + .0521327014, vec3(2.4)), step(.04045, c)); }`)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      if (uVidOn > .5) {
+        vec2 q = vec2(vMapUv.x * ${PW}., (1. - vMapUv.y) * ${PH}.), c0 = vec2(${VR[0] + VR[2] / 2}., ${VR[1] + VR[3] / 2}.), hs = vec2(${VR[2] / 2}., ${VR[3] / 2}.);
+        vec2 qq = abs(q - c0) - (hs - 10.); float sd = length(max(qq, 0.)) + min(max(qq.x, qq.y), 0.) - 10.;
+        if (sd < 1.) {
+          vec2 r = (q - c0) / (hs * 2.); float ra = hs.x / hs.y;
+          if (uVidA > ra) r.x *= ra / uVidA; else r.y *= uVidA / ra;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vidLin(texture2D(uVid, vec2(r.x + .5, .5 - r.y)).rgb), clamp(.5 - sd * .5, 0., 1.));
+        }
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'page-video';
+  return mat;
+};
+
+/* leaves: each sheet is one bent mesh drawn twice, front page and back page */
+const leaves = [...Array(L)].map((_, j) => {
+  const geo = new THREE.PlaneGeometry(1, 1, SX, SZ);
+  const fr = new THREE.Mesh(geo), bk = new THREE.Mesh(geo);
+  fr.castShadow = fr.receiveShadow = bk.receiveShadow = true; fr.frustumCulled = bk.frustumCulled = false;
+  const pn = paperN(4, 5.3), ft = pages[2 + 2 * j], bt = pages[3 + 2 * j];
+  fr.userData = { clay: CLAY.front, tex: new THREE.MeshStandardMaterial({ map: ft ? ft.tex : blankTex, normalMap: pn, normalScale: new THREE.Vector2(.22, .22), roughness: .9, side: THREE.FrontSide, shadowSide: THREE.DoubleSide }) };
+  bk.userData = { clay: CLAY.back, tex: withVideo(new THREE.MeshStandardMaterial({ map: bt ? bt.tex : blankTex, normalMap: pn, normalScale: new THREE.Vector2(.22, .22), roughness: .9, side: THREE.BackSide })) };
+  book.add(fr, bk); return { geo, key: '', backMat: bk.userData.tex };
+});
+const dirs = Array(L).fill(1), dirsT = Array(L).fill(1);   // curl direction, eased so a reversed flip doesn't snap
+
+/* the ribbon: out from between the pages, over the foot of the block, onto the table */
+const RN = 34, ribPos = new Float32Array((RN + 1) * 6), ribGeo = new THREE.BufferGeometry();
+ribGeo.setAttribute('position', new THREE.BufferAttribute(ribPos, 3));
+ribGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([...Array(RN + 1)].flatMap((_, i) => [0, i / RN, 1, i / RN])), 2));
+{ const ix = []; for (let i = 0; i < RN; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } ribGeo.setIndex(ix); }
+const ribTex = (() => {
+  const [cv, x] = canvas2(64, 512, 1); x.fillStyle = RIBBON; x.fillRect(0, 0, 64, 512);
+  for (let i = 0; i < 64; i += 3) { x.fillStyle = `rgba(255,255,255,${.05 + .05 * (i % 2)})`; x.fillRect(i, 0, 1, 512); }
+  x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(0, 0); x.lineTo(32, 46); x.lineTo(64, 0); x.fill();   // swallow-tail end
+  return tex(cv, { wrap: false });
+})();
+const ribbon = new THREE.Mesh(ribGeo); ribbon.castShadow = ribbon.receiveShadow = true; ribbon.frustumCulled = false; book.add(ribbon);
+ribbon.userData = { clay: CLAY.ribbon, tex: new THREE.MeshStandardMaterial({ map: ribTex, alphaTest: .5, roughness: .42, metalness: 0, side: THREE.DoubleSide }) };
+let ribKey = '';
+const shapeRibbon = hR => {
+  const key = hR.toFixed(3); if (key === ribKey) return; ribKey = key;
+  const yt = b + hR + .004, x0 = W * .74, z1 = H / 2;
+  const curve = new THREE.CatmullRomCurve3([[x0, yt, z1 - 3], [x0, yt, z1 - .15], [x0, yt - .06, z1 + .12], [x0 + .02, yt * .45, z1 + .45], [x0 + .08, .08, z1 + 1.05], [x0 + .25, .025, z1 + 1.9], [x0 + .6, .02, z1 + 3.4], [x0 + 1.1, .02, z1 + 5.2]].map(p => new THREE.Vector3(...p)), false, 'centripetal');
+  const pts = curve.getSpacedPoints(RN), hw = .42;
+  pts.forEach((p, i) => { const y = Math.max(p.y, .02); ribPos.set([p.x - hw, y, p.z, p.x + hw, y, p.z], i * 6); });
+  ribGeo.attributes.position.needsUpdate = true; ribGeo.computeVertexNormals();
+};
+
+/* looks */
+let look = 'tex';
+const meshes = [table, back, front, spine, blockR, blockL, ribbon];
+const leafMeshes = book.children.filter(m => m.isMesh && m.geometry && m.geometry.type === 'PlaneGeometry' && m.userData.clay);
+table.userData = { clay: CLAY.table, tex: TEX.table };
+const applyLook = () => {
+  const t = look === 'tex';
+  [...meshes, ...leafMeshes].forEach(m => { m.material = t ? m.userData.tex : m.userData.clay; });
+  label.visible = t; scene.background = scene.fog.color = t ? bgTex : bgClay;
+  document.body.style.background = t ? '#c9c1ae' : '#cdc8bd'; $('clay').setAttribute('aria-pressed', String(!t));
+};
+applyLook();
+
+/* ---------- state and shape ---------- */
+let c = 0, cT = 0, opening = false, f = 0, pos = 0, peelR = 0, peelL = 0, peelRT = 0, peelLT = 0, peelJR = -1, peelJL = -1, nudgeT = 0;
+let side = 'r', reading = null;                // side: which page a phone looks at
+const pivotClosed = b + Tb + (L + 1) * e + .01;
+/* paper under the pages on each side; the left stack only starts once a page has landed, so the endpaper stays in view until then */
+const hRof = p => Tb * (L - p) / L, hLof = p => Tb * Math.max(0, p - 1) / L;
+
+const bendLeaf = (j, t, hR, hL) => {
+  const gain = reading ? 1.8 : 1, pr = j === peelJR ? peelR * gain : 0, pl = j === peelJL ? peelL * gain : 0;   // from above a lift needs to be bigger to read
+  const restR = hR + (L - j) * e, restL = hL + (j + 1) * e, off = lerp(restR, restL, t);
+  // where the sheet leaves the binding, ranked from the open spread: the two top pages share the highest place, so no slot opens between them
+  const root = b + .002 + (L + 1 - lerp(j - pos, pos - 1 - j, t)) * .0015;
+  const lf = leaves[j], key = [t, off, pr, pl, dirs[j], root].map(v => v.toFixed(5)).join();
+  if (key === lf.key) return; lf.key = key;
+  const arr = lf.geo.attributes.position.array, th = Math.PI * t, lift = Math.sin(Math.PI * t), ds = W / SX;
+  for (let r = 0; r <= SZ; r++) {
+    const zn = r / SZ, z = -H / 2 + zn * H, zw = .75 + .5 * zn, cw = .25 + .75 * zn * zn;
+    let x = 0, y = 0;
+    for (let i = 0; i <= SX; i++) {
+      const s = i * ds, u = s / W, k = (r * (SX + 1) + i) * 3;
+      arr[k] = x; arr[k + 1] = root + y + off * g(Math.min(s / s0, 1)); arr[k + 2] = z;
+      const phi = clamp(th + dirs[j] * .9 * lift * u ** 1.6 * zw + (pr - pl) * .52 * sm(.55, 1, u) * cw, 0, Math.PI);
+      x += Math.cos(phi) * ds; y += Math.sin(phi) * ds;
+    }
+  }
+  lf.geo.attributes.position.needsUpdate = true; lf.geo.computeVertexNormals();
+};
+
+const A = new THREE.Vector2(), B = new THREE.Vector2(), C = new THREE.Vector2();
+const shapeBook = dt => {
+  if (opening) { cT += dt * rush / (reduce ? .01 : 1.8); c = ease(clamp(cT, 0, 1)); if (cT >= 1) { opening = false; c = 1; opened(); } }
+  pivot.position.y = lerp(pivotClosed, b, sm(.35, 1, c)); pivot.rotation.z = c * Math.PI;
+  A.set(0, 0); B.set(-b * Math.sin(c * Math.PI), pivot.position.y + b * Math.cos(c * Math.PI));
+  const bulge = .45 * A.distanceTo(B) * (1 - c);
+  C.set(Math.min(A.x, B.x) - bulge, (A.y + B.y) / 2);
+  for (let i = 0; i <= NS; i++) {
+    const t = i / NS, x = (1 - t) ** 2 * A.x + 2 * (1 - t) * t * C.x + t * t * B.x, y = (1 - t) ** 2 * A.y + 2 * (1 - t) * t * C.y + t * t * B.y;
+    spinePos.set([x, y, -(H / 2 + o), x, y, H / 2 + o], i * 6);
+  }
+  spineGeo.attributes.position.needsUpdate = true; spineGeo.computeVertexNormals(); spine.visible = c < .97;
+  const d = f - pos;
+  if (Math.abs(d) > 1e-4) { const v = reduce ? 99 : 1 / .85 + 2.4 * Math.max(0, Math.abs(d) - 1); pos += Math.sign(d) * Math.min(Math.abs(d), v * dt); } else pos = f;
+  const hR = hRof(pos), hL = hLof(pos);
+  blockR.scale.y = Math.max(hR, .001); blockL.scale.y = Math.max(hL, .001); blockL.visible = hL > .003;
+  const fl = Math.abs(f - pos) > .01, kR = Math.min(1, dt * (peelRT ? 12 : fl ? 3 : 10)), kL = Math.min(1, dt * (peelLT ? 12 : fl ? 3 : 10));
+  peelR += (peelRT - peelR) * kR; peelL += (peelLT - peelL) * kL;   // a lifted corner fades slowly into its own flip
+  for (let j = 0; j < L; j++) dirs[j] += (dirsT[j] - dirs[j]) * Math.min(1, dt * 6);
+  leaves.forEach((_, j) => bendLeaf(j, ease(clamp(pos - j, 0, 1)), hR, hL));
+  shapeRibbon(hR);
+  blob.position.x = lerp((W + o) / 2, 0, c); blob.scale.set(lerp(W + o + 5, 2 * (W + o) + 6, c), H + 2 * o + 8, 1);
+  // a video prints into its page once its first frame is in; it stays (frozen) while that page turns
+  items.forEach((it, k) => {
+    const u = leaves[k].backMat.userData, m = it.media[mstate[k].i], vv = m && m.type === 'video' && !fromDisk ? vids.get(m.src) : null, on = !!(vv && vv.shown && vv.v.readyState >= 2);
+    u.on.value = on ? 1 : 0;
+    if (on && u.vid.value !== vv.t) { u.vid.value = vv.t; u.asp.value = vv.v.videoWidth / vv.v.videoHeight || 1.6; }
+  });
+};
+
+/* ---------- media playback for the open entry ---------- */
+const vids = new Map();
+const videoFor = src => {
+  if (!vids.has(src)) {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = src;
+    const t = new THREE.VideoTexture(v); t.colorSpace = THREE.SRGBColorSpace; const r = { v, t, shown: false };
+    v.addEventListener('playing', () => { r.shown = true; }); vids.set(src, r);
+  }
+  return vids.get(src);
+};
+let playing = -1, ptimer = 0;
+const stopPlay = () => { clearTimeout(ptimer); vids.forEach(({ v }) => { v.onended = null; if (!v.paused) v.pause(); }); playing = -1; };
+const play = k => {
+  stopPlay(); playing = k;
+  const it = items[k], st = mstate[k], m = it.media[st.i]; if (!m) return;
+  if (m.type === 'video') {
+    const { v } = videoFor(m.src); v.currentTime = 0;
+    v.onended = () => { if (st.auto && it.media.length > 1) setMedia(k, st.i + 1); else { v.currentTime = 0; v.play().catch(() => {}); } };
+    v.play().catch(() => {});
+  } else ptimer = setTimeout(() => { if (st.auto && it.media.length > 1) setMedia(k, st.i + 1); }, 5000);
+};
+const setMedia = (k, i, user) => {
+  const st = mstate[k], n = items[k].media.length; if (!n) return;
+  st.i = wrapI(i, n); if (user) st.auto = false;
+  pages[3 + 2 * k].draw(); if (playing === k) play(k);
+};
+const syncPlay = () => { const want = look === 'tex' && c >= 1 && f >= 1 && Math.abs(f - pos) < .01 ? f - 1 : -1; if (want !== playing) want < 0 ? stopPlay() : play(want); };
+const copyPrompt = async k => {
+  const it = items[k]; let ok = false;
+  try { await navigator.clipboard.writeText(it.prompt); ok = true; }
+  catch { const ta = document.createElement('textarea'); ta.value = it.prompt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); try { ok = document.execCommand('copy'); } catch {} ta.remove(); }
+  mstate[k].copied = ok ? '已复制' : '没复制上'; pages[4 + 2 * k].draw();
+  setTimeout(() => { mstate[k].copied = ''; pages[4 + 2 * k].draw(); }, 2000);
+};
+
+/* ---------- camera ---------- */
+const camera = new THREE.PerspectiveCamera(30, 1, .5, 400);
+const controls = new OrbitControls(camera, renderer.domElement);
+Object.assign(controls, { enableDamping: true, enablePan: false, minPolarAngle: .12, maxPolarAngle: 1.2, minAzimuthAngle: -.9, maxAzimuthAngle: .9, enabled: false });
+controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
+const probe = new THREE.PerspectiveCamera(30, 1, .5, 400), v3 = new THREE.Vector3(), sph = new THREE.Spherical();
+/* the nearest camera, at a given angle, that keeps a box of the book (local coordinates) clear of the screen edges */
+const fit = (x0, x1, y0, y1, z0, z1, polar, az, padX, padY) => {
+  book.updateMatrixWorld(); probe.aspect = innerWidth / innerHeight; probe.updateProjectionMatrix();
+  const t = book.localToWorld(new THREE.Vector3((x0 + x1) / 2, y0, 0)), mx = 1 - 2 * padX / innerWidth, my = 1 - 2 * padY / innerHeight;
+  const fits = d => {
+    probe.position.copy(t).add(v3.setFromSphericalCoords(d, polar, az)); probe.lookAt(t); probe.updateMatrixWorld();
+    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const q = book.localToWorld(v3.set(x, y, z)).project(probe); if (Math.abs(q.x) > mx || Math.abs(q.y) > my) return false; }
+    return true;
+  };
+  let lo = 2, hi = 300; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+  return { t, p: new THREE.Vector3().setFromSphericalCoords(hi, polar, az), d: hi };
+};
+const portrait = () => innerWidth / innerHeight < .85;
+const view = cc => {
+  const pt = portrait(), v = fit(pt ? (side === 'l' ? -(W + o) - .3 : -.6) : lerp(-1.4, -(W + o) - .3, cc), pt && side === 'l' ? .6 : W + o + .3, 0, 2.6, -(H / 2 + o), H / 2 + o + .3, pt ? lerp(.36, .42, cc) : lerp(.56, .66, cc), 0, 28, 88);
+  controls.minDistance = v.d * .5; controls.maxDistance = v.d * 1.5; return v;
+};
+/* reading: straight above the spread (one page on a phone), lined up with the book */
+const readView = () => {
+  const s = portrait() ? side : 'both', top = b + Tb * .5;
+  return fit(s === 'r' ? -.3 : -(W + .4), s === 'l' ? .3 : W + .4, top, top + .6, -(H / 2 + .4), H / 2 + .4, .0015, book.rotation.y, portrait() ? 10 : 20, 74);
+};
+const place = v => { controls.target.copy(v.t); camera.position.copy(v.t).add(v.p); camera.lookAt(v.t); };
+/* intro: t < 0 holds on the loader's view; 0..1 is the pull-back (with a short hold while the loader fades) */
+let intro = null, rush = 1;
+const INTRO = reduce ? .001 : 3.1, UP = new THREE.Vector3(0, 1, 0), iUp = new THREE.Vector3(), iT = new THREE.Vector3(), iS = new THREE.Spherical();
+const introPose = t => {
+  const hold = reduce ? 0 : .42 / INTRO, k = clamp((t - hold) / (1 - hold), 0, 1);
+  label.updateWorldMatrix(true, false); label.getWorldPosition(iT);
+  const lay = window.__intro && window.__intro.layout(), ppc = lay ? lay.ppc : innerWidth * .66 / 9.6;
+  const r0 = innerHeight / ppc / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const B = view(c); iS.setFromVector3(B.p);
+  const e1 = ease(k), e2 = ease(clamp((k - .1) / .9, 0, 1));       // back away first, then tip over
+  const r = r0 * Math.pow(iS.radius / r0, e1), phi = lerp(1e-4, iS.phi, e2);
+  iT.lerp(B.t, e1);
+  iUp.set(0, 0, -1).applyAxisAngle(UP, book.rotation.y).lerp(UP, sm(0, 1, phi / iS.phi)).normalize();   // top of the book stays up the screen
+  camera.up.copy(iUp); camera.position.copy(iT).add(v3.setFromSphericalCoords(r, phi, iS.theta)); camera.lookAt(iT); controls.target.copy(iT);
+};
+const endIntro = () => { intro = null; camera.up.copy(UP); };
+let userMoved = false, glide = null;
+const enable = () => { controls.enabled = true; };
+const glideTo = (v, done, toRead = false) => {
+  controls.enabled = false;
+  glide = { t0: performance.now(), a: sph.setFromVector3(v3.copy(camera.position).sub(controls.target)).clone(), z: new THREE.Spherical().setFromVector3(v.p), ft: controls.target.clone(), tt: v.t.clone(), dest: v, done, toRead };
+};
+const enterRead = pg => {
+  if (c < 1 || reading) return;
+  cancelNudge();
+  if (portrait() && pg) side = pg;
+  const back = glide && !glide.toRead ? glide.dest : { t: controls.target.clone(), p: camera.position.clone().sub(controls.target) };
+  reading = { back }; glideTo(readView(), null, true); ui();
+};
+const exitRead = () => {
+  if (!reading) return;
+  const back = reading.back; reading = null;
+  glideTo(portrait() && !userMoved ? view(1) : back, enable); ui();
+};
+/* phones see one page; moving between the two pages of a spread is a camera move, not a flip */
+const setSide = s => {
+  if (s === side) return; side = s; ui();
+  if (reading) glideTo(readView(), null, true); else if (c >= 1) glideTo(view(1), enable);
+};
+const resize = () => {
+  renderer.setSize(innerWidth, innerHeight, false); words.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (glide) { glide.stale = true; return; }
+  if (intro) introPose(Math.max(0, intro.t)); else if (reading) place(readView()); else if (!userMoved) place(view(c));
+};
+addEventListener('resize', resize);
+
+/* ---------- words: the printed lines again as real, invisible HTML, laid in 3D exactly over the page, so they select, copy and link ---------- */
+const words = new CSS3DRenderer(), wordScene = new THREE.Scene(), wordBook = new THREE.Group();
+words.domElement.id = 'words'; renderer.domElement.after(words.domElement);
+wordBook.rotation.y = book.rotation.y; wordScene.add(wordBook);
+const mctx = document.createElement('canvas').getContext('2d'), metrics = new Map();
+const metric = font => { if (!metrics.has(font)) { mctx.font = font; const m = mctx.measureText('Hg国'); metrics.set(font, [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent]); } return metrics.get(font); };
+pages.forEach(pg => {
+  if (!pg || pg.idx < 3) return;
+  const el = document.createElement('div'); el.className = 'pg'; el.style.width = PW + 'px'; el.style.height = PH + 'px';
+  const obj = new CSS3DObject(el); obj.rotation.x = -Math.PI / 2; obj.scale.setScalar(1 / K); obj.position.x = pg.idx % 2 ? -W / 2 : W / 2;
+  wordBook.add(obj); pg.obj = obj; pg.sig = '';
+  const line = (r, dx = 0, dy = 0) => {
+    const [a, d] = metric(r.font), n = document.createElement(r.href ? 'a' : 'div');
+    n.className = 'ln'; n.textContent = r.s; n.dataset.sep = r.sep;
+    Object.assign(n.style, { font: r.font, lineHeight: a + d + 'px', top: r.Y - a - dy + 'px' }, r.align === 'right' ? { right: PW - r.X + 'px' } : { left: r.X - dx + 'px' });
+    if (r.href) Object.assign(n, { href: r.href, target: '_blank', rel: 'noopener' });
+    return n;
+  };
+  pg.sync = () => {
+    const cl = pg.clip, sig = JSON.stringify([pg.runs, cl && [cl.x, cl.y, cl.w, cl.h, cl.font, cl.lines]]);
+    if (sig !== pg.sig) {                    // unchanged text keeps any selection alive
+      pg.sig = sig; pg.scroller = null;
+      const kids = pg.runs.map(r => line(r));
+      if (cl) {
+        const box = document.createElement('div'), sc = document.createElement('div');
+        box.className = 'clip'; sc.className = 'scroller';
+        Object.assign(box.style, { left: cl.x + 'px', top: cl.y + 'px', width: cl.w + 'px', height: cl.h + 'px' });
+        sc.append(...cl.lines.map(r => line({ ...r, font: cl.font }, cl.x, cl.y)));
+        box.append(sc); kids.push(box); pg.scroller = sc;
+      }
+      el.replaceChildren(...kids);
+    }
+    if (pg.scroller) pg.scroller.style.transform = `translateY(${-cl.ps}px)`;
+  };
+  pg.sync();
+});
+wordBook.children.forEach(o => { o.visible = true; }); words.render(wordScene, camera);   // append every page once, in reading order
+wordBook.children.forEach(o => { o.visible = false; });
+const top0 = b + .002 + (L + 1) * .0015 + .004;   // where the two top pages leave the binding, plus a hair
+const syncWords = () => {
+  const rest = look === 'tex' && c >= 1 && f >= 1 && Math.abs(f - pos) < .001, lp = pages[1 + 2 * f], rp = pages[2 + 2 * f];
+  wordBook.children.forEach(o => { o.visible = false; });
+  if (rest && rp && rp.obj && peelR < .02) { rp.obj.visible = true; rp.obj.position.y = top0 + hRof(f) + (L - f) * e; }
+  if (rest && lp && lp.obj && peelL < .02) { lp.obj.visible = true; lp.obj.position.y = top0 + hLof(f) + f * e; }
+  words.render(wordScene, camera);
+};
+/* copy rejoins wrapped lines the way they were written */
+document.addEventListener('copy', ev => {
+  const sel = getSelection(); if (!sel.rangeCount) return;
+  const r = sel.getRangeAt(0); if (!words.domElement.contains(r.commonAncestorContainer)) return;
+  const ls = [...words.domElement.querySelectorAll('.ln')].filter(n => sel.containsNode(n, true));
+  if (!ls.length) return;
+  const text = ls.map((n, i) => {
+    const part = document.createRange(); part.selectNodeContents(n);
+    if (n.contains(r.startContainer)) part.setStart(r.startContainer, r.startOffset);
+    if (n.contains(r.endContainer)) part.setEnd(r.endContainer, r.endOffset);
+    return part.toString() + (i < ls.length - 1 ? n.dataset.sep : '');
+  }).join('');
+  ev.clipboardData.setData('text/plain', text); ev.preventDefault();
+});
+/* drag-selecting: the gaps between printed lines are bare canvas, where the browser would throw the selection
+   back to the top of the layer; so a mouse drag follows the nearest printed line instead */
+const caretIn = (n, x) => {                    // the offset in line n nearest to screen x
+  const t = n.firstChild; if (!t) return [n, 0];
+  const r = document.createRange();
+  for (let i = 0; i < t.length; i++) { r.setStart(t, i); r.setEnd(t, i + 1); const q = r.getBoundingClientRect(); if (x < (q.left + q.right) / 2) return [t, i]; }
+  return [t, t.length];
+};
+const caretAt = (x, y) => {
+  const pgs = [...words.domElement.querySelectorAll('.pg')].filter(p => p.style.display !== 'none'); if (!pgs.length) return null;
+  const mid = p => { const r = p.getBoundingClientRect(); return Math.abs(x - (r.left + r.right) / 2); };
+  const pg = pgs.reduce((a, p) => mid(p) < mid(a) ? p : a);           // the page under the pointer, or the nearer one
+  let best = null, score = Infinity;
+  for (const n of pg.querySelectorAll('.ln')) {                         // nearest line by row first, then along the row
+    const r = n.getBoundingClientRect(), box = n.closest('.clip');
+    if (box) { const q = box.getBoundingClientRect(); if (r.bottom < q.top + 4 || r.top > q.bottom - 4) continue; }   // scrolled out of the prompt box
+    const sc = Math.max(0, r.top - y, y - r.bottom) * 1e4 + Math.max(0, r.left - x, x - r.right);
+    if (sc < score) { score = sc; best = n; }
+  }
+  return best && caretIn(best, x);
+};
+let sweep = null, sweepAt = null, lastPtr = 'mouse';
+const endSweep = () => { sweep = sweepAt = null; document.body.classList.remove('sweeping'); };
+const sweepTo = () => { const at = sweep && sweepAt && caretAt(sweepAt.x, sweepAt.y); if (at) getSelection().setBaseAndExtent(...sweep, ...at); };
+const inClip = n => !!(n && (n.nodeType === 3 ? n.parentElement : n)?.closest?.('.clip'));
+words.domElement.addEventListener('pointerdown', e => { lastPtr = e.pointerType; }, true);
+words.domElement.addEventListener('mousedown', e => {
+  if (e.button || e.detail > 1 || lastPtr !== 'mouse' || !e.target.closest('.ln') || e.target.closest('a')) return;   // double/triple clicks, touch and links stay native
+  const at = caretAt(e.clientX, e.clientY); if (!at) return;
+  e.preventDefault();
+  const sel = getSelection(), keep = e.shiftKey && sel.rangeCount && words.domElement.contains(sel.anchorNode);
+  sweep = keep ? [sel.anchorNode, sel.anchorOffset] : at;
+  sel.setBaseAndExtent(...sweep, ...at);
+  document.body.classList.add('sweeping');
+});
+addEventListener('mousemove', e => {
+  if (!sweep) return;
+  if (!e.buttons) return endSweep();
+  sweepAt = { x: e.clientX, y: e.clientY }; sweepTo();
+});
+addEventListener('mouseup', () => { if (sweep) endSweep(); });
+words.domElement.addEventListener('wheel', ev => { ev.preventDefault(); cv.dispatchEvent(new WheelEvent('wheel', ev)); }, { passive: false });
+document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
+
+/* ---------- page controls ---------- */
+const one = () => portrait();
+const canStep = d => c >= 1 && (d > 0 ? f < maxF || (one() && side === 'l') : f > 0);
+const ui = () => {
+  document.body.classList.toggle('reading', !!reading);
+  $('where').textContent = f === 0 ? '目录' : `${f} / ${N}`;
+  $('prev').disabled = !canStep(-1); $('next').disabled = !canStep(1);
+};
+const go = n => {
+  n = clamp(n, 0, maxF); if (n === f || c < 1) return;
+  dirsT.fill(Math.sign(n - pos)); dirs.forEach((_, j) => { if (pos - j <= 0 || pos - j >= 1) dirs[j] = dirsT[j]; });   // only a sheet in the air eases round
+  f = n; peelRT = peelLT = 0; ui();
+};
+const step = d => {
+  if (c < 1) return;
+  cancelNudge();
+  if (!one()) return go(f + d);
+  if (d > 0) { if (side === 'l') setSide('r'); else if (f < maxF) { go(f + 1); setSide('l'); } }
+  else { if (side === 'r' && f > 0) setSide('l'); else if (side === 'l') { go(f - 1); setSide('r'); } }
+};
+const goEntry = k => { if (c < 1) return; cancelNudge(); go(k + 1); if (one()) setSide('l'); };
+const cancelNudge = () => { if (!nudgeT) return; nudgeT = 0; peelRT = 0; $('next').classList.remove('pulse'); };
+const opened = () => {
+  if (intro) endIntro();
+  rush = 1; if (!userMoved && !glide && !reading) place(view(1)); controls.enabled = true; ui(); nudgeT = reduce ? 0 : .01;
+  document.body.classList.add('shown');
+};
+const cutTo3D = () => { if (!intro) return; window.__intro && window.__intro.cut(); intro.t = 0; };
+const replay = async () => {
+  if (replay.busy) return; replay.busy = true;
+  document.body.classList.remove('shown');
+  if (window.__intro && !reduce) await window.__intro.show();      // fade back to the close-up first, then reset under it
+  c = cT = 0; f = pos = 0; peelR = peelL = peelRT = peelLT = 0; peelJR = peelJL = -1; cancelNudge(); opening = false; controls.enabled = false; userMoved = false; glide = null; reading = null; side = 'r';
+  dirs.fill(1); dirsT.fill(1); rush = 1; ui();
+  if (window.__intro && !reduce) { intro = { t: -1 }; introPose(0); await new Promise(r => setTimeout(r, 650)); cutTo3D(); }
+  else { place(view(0)); setTimeout(() => { opening = true; }, reduce ? 0 : 700); }
+  replay.busy = false;
+};
+$('prev').addEventListener('click', () => step(-1));
+$('next').addEventListener('click', () => step(1));
+/* the view tools stay folded behind one knob; they slide out of it leftward, the nearest first */
+const tools = $('tools'), menu = $('menu'), more = $('more');
+const tuck = () => {                                                       // where each closed pill hides: centred under the knob (set without animating)
+  const items = [...menu.children], kx = more.offsetLeft + more.offsetWidth / 2, n = items.length;
+  menu.classList.add('still');
+  items.forEach((b, i) => { b.style.setProperty('--dx', (kx - b.offsetLeft - b.offsetWidth / 2) + 'px'); b.style.setProperty('--d', ((n - 1 - i) * .055) + 's'); });
+  void menu.offsetWidth; menu.classList.remove('still');
+};
+tuck(); document.fonts && document.fonts.ready.then(tuck); addEventListener('resize', tuck);
+const setMenu = open => {
+  if (open === tools.classList.contains('open')) return;
+  tools.classList.toggle('open', open); menu.inert = !open; more.setAttribute('aria-expanded', String(open));
+  if (!open && menu.contains(document.activeElement)) more.focus();
+};
+more.addEventListener('click', () => setMenu(!tools.classList.contains('open')));
+addEventListener('pointerdown', e => { if (!tools.contains(e.target)) setMenu(false); }, true);
+$('replay').addEventListener('click', () => { setMenu(false); replay(); });
+$('reset').addEventListener('click', () => { setMenu(false); if (c < 1) return; cancelNudge(); userMoved = false; reading = null; glideTo(view(1), enable); ui(); });
+if (window.__shelf.embedded) { $('shut').hidden = false; tuck(); $('shut').addEventListener('click', () => window.__shelf.close()); }
+$('clay').addEventListener('click', () => { look = look === 'tex' ? 'clay' : 'tex'; applyLook(); });      // stays open so the two looks can be compared
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'Escape') { if (tools.classList.contains('open')) setMenu(false); else if (reading) exitRead(); else window.__shelf.close(); }
+  else if (e.key === 'Enter' && (e.target === cv || e.target === document.body)) reading ? exitRead() : enterRead();
+});
+
+/* ---------- pointer: page edge turns, printed things act, the rest of a page reads; drag orbits ---------- */
+const cv = renderer.domElement;
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+const onPlane = y => { plane.constant = -y; return ray.ray.intersectPlane(plane, hit) ? book.worldToLocal(hit.clone()) : null; };
+const hitBook = (cx, cy) => {
+  const r = cv.getBoundingClientRect();
+  ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+  let p = onPlane(b + Tb * .5); if (!p) return null;
+  p = onPlane(b + (p.x >= 0 ? hRof(pos) : hLof(pos)) + .05) || p;   // then on the real paper height of that side
+  return Math.abs(p.z) <= H / 2 + o && Math.abs(p.x) <= W + o + .8 ? p : null;
+};
+const EDGE = W - 1.1;                         // the page margin, the board edge and a little table
+const zoneOf = p => {
+  if (!p || c < 1 || Math.abs(f - pos) > .01) return '';
+  if (p.x > EDGE && f < maxF) return 'n';
+  if (p.x < -EDGE && f > 0) return 'p';
+  return '';
+};
+const pageOf = p => p && c >= 1 && Math.abs(p.x) <= W + o ? (p.x >= 0 ? 'r' : 'l') : '';
+const hitOf = p => {
+  if (!p || c < 1 || Math.abs(f - pos) > .01 || look !== 'tex') return null;
+  let pg, X, Y;
+  if (p.x >= 0) { pg = pages[2 + 2 * f]; X = p.x * K; Y = (p.z + H / 2) * K; }
+  else if (f === 0) { pg = pages[1]; X = (p.x + W + o) * K; Y = (p.z + H / 2 + o) * K; }
+  else { pg = pages[1 + 2 * f]; X = (p.x + W) * K; Y = (p.z + H / 2) * K; }
+  const h = pg && pg.hits.find(h => X >= h.x && X <= h.x + h.w && Y >= h.y && Y <= h.y + h.h);
+  return h ? { ...h, pg } : null;
+};
+/* the prompt box scrolls: wheel or trackpad over it on a computer, a finger drag in reading mode on a phone */
+const promptAt = (cx, cy) => {
+  if (c < 1 || f < 1 || Math.abs(f - pos) > .01 || look !== 'tex') return null;
+  const p = hitBook(cx, cy); if (!p || p.x < 0) return null;
+  const pg = pages[2 + 2 * f], s = pg && pg.scroll; if (!s || !s.max) return null;
+  const X = p.x * K, Y = (p.z + H / 2) * K;
+  if (X < s.x || X > s.x + s.w || Y < s.y || Y > s.y + s.h) return null;
+  const q = hitBook(cx, cy + 20);
+  return { s, per: q ? Math.abs(q.z - p.z) * K / 20 || 1 : 1 };          // page px per screen px
+};
+const pageAt = (cx, cy) => {                 // right-page design px under a screen point, no bounds
+  const r = cv.getBoundingClientRect();
+  ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const p = onPlane(b + hRof(pos) + .05); return p && { X: p.x * K, Y: (p.z + H / 2) * K };
+};
+const edgeScroll = dt => {                    // a selection dragged to the top or bottom of the prompt box scrolls it
+  if (!sweep || !sweepAt || c < 1 || f < 1 || Math.abs(f - pos) > .01) return false;
+  const s = pages[2 + 2 * f] && pages[2 + 2 * f].scroll, q = s && s.max && pageAt(sweepAt.x, sweepAt.y);
+  if (!q || q.X < s.x - 60 || q.X > s.x + s.w + 60) return false;
+  const M = 40, st = mstate[s.k];
+  let v = 0;
+  if (q.Y > s.y + s.h - M && inClip(getSelection().focusNode) && st.pt < s.max) v = q.Y - (s.y + s.h - M);
+  else if (q.Y < s.y + M && inClip(sweep[0]) && st.pt > 0) v = q.Y - (s.y + M);
+  if (!v) return false;
+  scrollTo(s.k, st.pt + clamp(v, -150, 150) * 9 * dt, true); return true;
+};
+const scrollTo = (k, v, snap) => { const st = mstate[k], s = pages[4 + 2 * k].scroll; st.pt = clamp(v, 0, s ? s.max : 0); st.snap = snap; };
+addEventListener('wheel', e => {
+  const at = promptAt(e.clientX, e.clientY); if (!at) return;
+  e.preventDefault(); e.stopPropagation();                                // the box takes the wheel instead of the camera
+  scrollTo(at.s.k, mstate[at.s.k].pt + e.deltaY * (e.deltaMode === 1 ? 38 : e.deltaMode === 2 ? at.s.h : at.per), false);
+}, { capture: true, passive: false });
+let pdrag = null;
+addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || !reading || pdrag) return;
+  const at = promptAt(e.clientX, e.clientY); if (at) pdrag = { id: e.pointerId, y: e.clientY, from: mstate[at.s.k].pt, at };
+}, true);
+addEventListener('pointermove', e => {
+  if (pdrag && e.pointerId === pdrag.id) scrollTo(pdrag.at.s.k, pdrag.from - (e.clientY - pdrag.y) * pdrag.at.per, true);
+}, true);
+const pend = e => { if (pdrag && e.pointerId === pdrag.id) pdrag = null; };
+addEventListener('pointerup', pend, true); addEventListener('pointercancel', pend, true);
+const act = h => { if (h.act === 'go') goEntry(h.k); else if (h.act === 'thumb') setMedia(h.k, h.m, true); else if (h.act === 'copy') copyPrompt(h.k); };
+const tip = $('tip');
+const hoverPage = h => {
+  const toc = pages[2], hk = h && h.pg === toc ? h.k : -1;
+  if (toc && toc.hover !== hk) { toc.hover = hk; toc.draw(); }
+};
+let down = null;
+const ptrs = new Set();
+cv.addEventListener('pointermove', e => {
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
+  if (!down && e.buttons) return;      // a text selection being dragged across the table
+  if (e.pointerType !== 'mouse') return;
+  const p = down ? null : hitBook(e.clientX, e.clientY), z = zoneOf(p), h = z ? null : hitOf(p), pg = pageOf(p);
+  if (z === 'n') peelJR = f; if (z === 'p') peelJL = f - 1;
+  if (z || !nudgeT) { peelRT = z === 'n' ? 1 : 0; peelLT = z === 'p' ? 1 : 0; }
+  hoverPage(h);
+  tip.hidden = !(h && h.tip); if (h && h.tip) { tip.textContent = h.tip; tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; }
+  cv.style.cursor = z || h ? 'pointer' : reading ? (pg || down ? 'default' : 'zoom-out') : pg ? 'zoom-in' : down ? 'grabbing' : 'grab';   // reading: only the table around the book leads back
+});
+cv.addEventListener('pointerleave', () => { peelRT = peelLT = 0; tip.hidden = true; hoverPage(null); });
+cv.addEventListener('pointerdown', e => {
+  ptrs.add(e.pointerId); try { cv.setPointerCapture(e.pointerId); } catch {}
+  if (ptrs.size > 1) { if (down) down.multi = true; return; }
+  cancelNudge();
+  const p = hitBook(e.clientX, e.clientY), z = zoneOf(p);
+  down = { x: e.clientX, y: e.clientY, moved: false, multi: false, z, h: z ? null : hitOf(p), pg: pageOf(p) };
+});
+const up = e => {
+  ptrs.delete(e.pointerId);
+  if (!down) return;
+  if (down.multi) { if (!ptrs.size) down = null; return; }
+  const dx = e.clientX - down.x, dy = e.clientY - down.y, touch = e.pointerType === 'touch';
+  if (touch && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  else if (touch ? Math.hypot(dx, dy) < 10 : !down.moved) {
+    if (down.z) step(down.z === 'n' ? 1 : -1);
+    else if (down.h) act(down.h);
+    else if (reading) { if (!down.pg) exitRead(); }   // the page itself is for reading; Esc or the table leaves
+    else if (down.pg) enterRead(down.pg);
+  } else if (down.moved && controls.enabled) userMoved = true;
+  down = null;
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', () => { if (controls.enabled) userMoved = true; }, { passive: true });
+
+/* ---------- loop ---------- */
+let last = performance.now();
+const frame = now => {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  shapeBook(dt); syncPlay();
+  if (nudgeT) {                         // after opening, the corner lifts twice by itself
+    nudgeT += dt; const s = nudgeT - .8;
+    if (s > 0 && s < 2.2 && !down) { peelJR = f; peelRT = s % 1.1 < .5 ? 1 : 0; $('next').classList.add('pulse'); }
+    if (s >= 2.2) { nudgeT = 0; peelRT = 0; setTimeout(() => $('next').classList.remove('pulse'), 600); }
+  }
+  if (glide) {                          // swing along the sphere, not a straight line
+    const t = ease(clamp((now - glide.t0) / (reduce ? 1 : 950), 0, 1)), a = glide.a, z = glide.z;
+    controls.target.lerpVectors(glide.ft, glide.tt, t);
+    camera.position.copy(controls.target).add(v3.setFromSphericalCoords(lerp(a.radius, z.radius, t), lerp(a.phi, z.phi, t), lerp(a.theta, z.theta, t)));
+    camera.lookAt(controls.target);
+    if (t >= 1) { const { done, stale } = glide; glide = null; if (done) done(); if (stale) resize(); }
+  } else if (intro) {
+    if (intro.t >= 0) {
+      intro.t = Math.min(1, intro.t + dt * rush / INTRO);
+      if (intro.t > .46 && !opening && c === 0) opening = true;   // the cover starts to lift while the camera is still rising
+    }
+    introPose(Math.max(0, intro.t));
+    if (intro.t >= 1) endIntro();
+  } else if (!reading && !controls.enabled) place(view(c));
+  if (controls.enabled) controls.update();
+  const swept = edgeScroll(dt);
+  mstate.forEach((st, k) => {               // prompt scroll glides to where the wheel sent it
+    if (st.ps === st.pt) return;
+    st.ps = st.snap || reduce || Math.abs(st.pt - st.ps) < .5 ? st.pt : st.ps + (st.pt - st.ps) * Math.min(1, dt * 16);
+    pages[4 + 2 * k].draw();
+  });
+  if (swept) sweepTo();
+  renderer.render(scene, camera); syncWords();
+  requestAnimationFrame(frame);
+};
+intro = { t: -1 };
+resize(); shapeBook(0); introPose(0); renderer.compile(scene, camera); renderer.render(scene, camera);
+setP(1); document.body.classList.add('ready'); ui();
+requestAnimationFrame(frame);
+const skip = () => { if (intro && intro.t >= 0) rush = 5; };          // a click or key during the intro hurries it along
+addEventListener('pointerdown', skip, true); addEventListener('keydown', skip, true);
+if (window.__intro) window.__intro.done().then(() => requestAnimationFrame(cutTo3D)); else { endIntro(); opening = true; }
+
+/* the shelf changed while the book is open: edits to entries already bound in are redrawn in place;
+   added or removed entries are bound in the next time the page is opened (the leaves are built once) */
+window.__shelf.subscribe(async next => {
+  if (next.map(d => String(d.id)).join('\n') !== items.map(it => it.id).join('\n')) return;
+  const fresh = next.map(norm);
+  fresh.forEach((n, k) => { Object.assign(items[k], n); const st = mstate[k]; st.i = Math.min(st.i, Math.max(0, n.media.length - 1)); });
+  const text = fresh.map(it => [it.title, it.kind, it.note, it.use, it.prompt, it.url, ...it.tags].join(' ')).join(' ');
+  await Promise.race([Promise.all([...['400', '500', '700'].map(w => document.fonts.load(F(w, 24), text).catch(() => {})),
+    ...fresh.flatMap(it => it.media.map(m => loadImg(m.poster || (m.type === 'image' ? m.src : ''))))]), new Promise(r => setTimeout(r, 6000))]);
+  pages.forEach(pg => pg && pg.draw());
+});
+}
+</script>
+</body>
+</html>

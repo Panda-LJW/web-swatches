@@ -1,0 +1,8 @@
+# earlier drafts and an old data snapshot, kept only locally
+book-whitebox.html
+inspiration-shelf.html
+shelf-snapshot.json
+.DS_Store
+# the real collection's recordings and screenshots stay local; only the example placeholders are published
+media/*
+!media/mock-*
