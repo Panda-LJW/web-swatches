@@ -26,30 +26,63 @@ html.booked{overflow:hidden}
 body{margin:0;min-height:100vh;background:var(--cloth) var(--cloth-weave,none) 0 0/128px;color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
 :focus-visible{outline:2px solid var(--ribbon);outline-offset:3px}
-.wrap{width:min(1100px,100% - 32px);margin:0 auto;padding:clamp(36px,8vh,88px) 0 clamp(48px,10vh,120px)}
+.wrap{position:relative;width:min(1100px,100% - 32px);margin:0 auto;padding:clamp(36px,8vh,88px) 0 clamp(48px,10vh,120px)}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* the cover label: names the book, and opens the 3D one */
 .labelw{display:flex;justify-content:center;perspective:900px;filter:drop-shadow(0 2px 1px rgba(8,12,26,.45)) drop-shadow(0 14px 22px rgba(8,12,26,.38))}
-.label{width:min(480px,100%);padding:clamp(20px,3vw,32px) 20px clamp(16px,2.4vw,24px);background:var(--label);text-align:center;transform:translateY(var(--ty,0)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.label{--paper-scale:1;--u:calc(1px * var(--paper-scale));position:relative;width:min(480px,100%);
+  padding:calc(clamp(20px,3vw,32px) * var(--paper-scale)) calc(20 * var(--u)) calc(clamp(16px,2.4vw,24px) * var(--paper-scale));
+  background:var(--label);text-align:center;transform:translateY(var(--ty,0)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:761px){
+  .labelw{container-type:inline-size}
+  /* The approved 790px viewport has a 758px column. Start there at 480px
+     and grow continuously into the 64% rule when the column reaches 772.23px. */
+  .label{--paper-width:clamp(480px,min(64cqw,100cqw - 278px),640px);width:var(--paper-width);
+    /* Unitless paper width / 480px, including in engines without length-by-length division. */
+    --paper-scale:tan(atan2(var(--paper-width),480px))}
+}
 .label:hover{--ty:-3px}
 .label:active{--ty:0px;transition-duration:.12s}
-.vol{display:block;font-size:14px;font-weight:500;color:var(--mute)}
-.name{display:block;margin:8px 0 14px;font-size:clamp(28px,3.4vw,42px);line-height:1.08}
+.vol{display:block;font-size:calc(14 * var(--u));font-weight:500;color:var(--mute)}
+.name{display:block;margin:calc(8 * var(--u)) 0 calc(14 * var(--u));font-size:calc(clamp(28px,3.4vw,42px) * var(--paper-scale));line-height:1.08}
 .nm{position:relative;display:inline-block;width:8.603em;height:1.08em;vertical-align:top;overflow:hidden;color:transparent;white-space:nowrap}
 .nm canvas{position:absolute;inset:0;width:100%;height:100%}
-.stitch{display:block;width:min(310px,74%);height:10px;margin:0 auto 10px;overflow:visible}
+.stitch{display:block;width:min(calc(310 * var(--u)),74%);height:calc(10 * var(--u));margin:0 auto calc(10 * var(--u));overflow:visible}
 .stitch line{stroke:var(--ribbon);stroke-width:3;stroke-linecap:round;opacity:0;animation:sew .22s ease forwards paused}
 .sewn .stitch line{animation-play-state:running}
 .stitch line.sh{stroke:rgba(90,30,10,.35);translate:0 1.2px}
+.settled .stitch line{animation:none;opacity:1;stroke-dasharray:none}
 @keyframes sew{from{opacity:0;stroke-dasharray:0 9}to{opacity:1;stroke-dasharray:9 9}}
-.cnt{display:grid;font-size:14px;color:var(--mute);min-height:1.6em}
+/* One thread stays on the cover: corner crosses move with the paper; the running stitch lies below the tape.
+   Its ribbon portion is a child of the ribbon, so the existing reading clip also cuts the stitches. */
+.thread-decoration{position:absolute;display:block;overflow:visible;pointer-events:none;--thread-shadow:rgba(8,12,26,.72)}
+.corner-seam{--inset:calc(12 * var(--u));width:calc(8 * var(--u));height:calc(8 * var(--u));--thread-width:1.9px;--thread-color:color-mix(in srgb,var(--ribbon) 85%,#7a3a20);--thread-shadow:rgba(60,30,10,.35)}
+.corner-seam.tl{left:var(--inset);top:var(--inset)}.corner-seam.tr{right:var(--inset);top:var(--inset)}
+.corner-seam.br{right:var(--inset);bottom:var(--inset)}.corner-seam.bl{left:var(--inset);bottom:var(--inset)}
+.cover-thread{left:0;top:0;width:100%}
+.rib-thread{left:0;top:0;width:100%;height:40px}
+.thread-fiber{fill:none;stroke:var(--thread-color,var(--ribbon));stroke-width:var(--thread-width,2.29px);stroke-linecap:round;stroke-linejoin:round}
+.thread-run{stroke-dasharray:var(--thread-dashes,6.108px 4.581px)}
+.thread-fiber .thread-shadow{stroke:var(--thread-shadow);transform:translate(.2px,.9px)}
+.thread-fiber .thread-light{stroke:#ffddba;stroke-opacity:.65;stroke-width:calc(var(--thread-width,2.29px) * .3);transform:translate(-.25px,-.5px)}
+.rib-seam{--thread-color:color-mix(in srgb,var(--ribbon) 76%,#ffdeb1)}
+.corner-pass{stroke-dasharray:1}
+.corner-under{--thread-color:color-mix(in srgb,var(--ribbon) 74%,#7a3a20)}
+.corner-pass .thread-shadow{transform:translate(0,.6px);filter:blur(.35px)}
+.corner-pass .thread-light{stroke:color-mix(in srgb,var(--thread-color) 62%,#ffddba);stroke-width:1px;transform:translate(0,-.45px)}
+.corner-under .thread-light{display:none}
+.corner-hole{fill:rgba(40,25,15,.45);stroke:none}
+.thread-tail{--thread-width:2.4px}
+.thread-tail-layer{left:0;top:0;width:100%;height:52px;z-index:2}
+.opening .thread-decoration{visibility:hidden}
+.cnt{display:grid;font-size:calc(14 * var(--u));color:var(--mute);min-height:1.6em}
 .cnt span{grid-area:1/1;transition:opacity .3s,translate .35s cubic-bezier(.2,.8,.2,1)}
 .cnt .go{opacity:0;translate:0 7px;color:var(--ink);font-weight:500}
 .label:hover .cnt .n,.label:focus-visible .cnt .n{opacity:0;translate:0 -7px}
 .label:hover .cnt .go,.label:focus-visible .cnt .go{opacity:1;translate:0 0}
-@media(hover:none){.cnt{display:flex;flex-direction:column;align-items:center}.cnt .go{opacity:1;translate:0;font-size:14px}}
+@media(hover:none){.cnt{display:flex;flex-direction:column;align-items:center}.cnt .go{opacity:1;translate:0}}
 
 /* the band: each entry a woven stripe in its own colour, the orange ribbon above and below */
 /* the tape measure: search. Ticks every mm, numbers every cm (red every 10), a brass end cap */
@@ -71,7 +104,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .desk{position:relative;margin-top:clamp(22px,4vh,40px);--tab:226px}
 .entry{position:relative}
 .band{display:grid;gap:14px}
-.rib{height:8px;background:var(--ribbon) var(--weave,none) 0 0/128px;background-blend-mode:multiply;box-shadow:0 2px 3px rgba(8,12,26,.3)}
+.rib{position:relative;height:8px;background:var(--ribbon) var(--weave,none) 0 0/128px;background-blend-mode:multiply;box-shadow:0 2px 3px rgba(8,12,26,.3)}
 .entry.miss{display:none}
 .none{margin:0;padding:22px 24px;border:2px dashed rgba(244,235,219,.42);color:var(--label);text-align:center}
 .stripe mark{background:none;color:inherit;text-decoration:underline 2px dashed;text-underline-offset:5px}
@@ -88,8 +121,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 /* the opening: label paper over the whole screen, the name sewn large; afterwards each row is laid in from the left */
 .intro{display:none}
 .opening .intro{display:block;position:fixed;inset:0;z-index:60;cursor:pointer}
-.intro i{position:absolute;inset:0;background:var(--label);clip-path:inset(0);transition:clip-path .9s cubic-bezier(.7,0,.2,1)}
-.intro canvas{position:absolute;left:50%;top:50%;transition:transform .9s cubic-bezier(.7,0,.2,1)}
+.intro i{position:absolute;inset:0;background:var(--label);transform-origin:0 0}
+.intro canvas{position:absolute;left:50%;top:50%}
 .opening .vol,.opening .stitch,.opening .cnt,.opening .tape,.opening .band>*{opacity:0}
 /* the mask reaches past each row's box (no-clip, repeated up and down, 20px spare at the sides) so the tape's brass cap and the shadows
    are laid in with their row instead of popping out when it ends; without no-clip, a fade behind an outset clip does the same */
@@ -100,15 +133,19 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 @keyframes weft{from{clip-path:inset(0 100% 0 0);translate:-28px 0}to{clip-path:inset(0 0 -40px 0);translate:0 0}}
 .empty{padding:26px 24px;color:var(--label);opacity:.75;text-align:center}
 
-/* reading: every other stripe draws back to a short tab on the left, while the one being read stays at full length and
-   becomes the bar its page hangs from. The page then slides down out from under that bar, so tab, bar and page are one piece.
-   Switching rolls the page back up into its bar, the bars trade lengths, and the next page slides down. On phones the page
-   fills the screen and a row of swatches along the bottom switches entries */
+/* The first stripe holds the open page. The other swatches become tabs in collection order. */
 .reader{display:none;z-index:3;container-type:inline-size;background:var(--page);box-shadow:0 10px 22px rgba(8,12,26,.35)}
 .desk.reading .reader{display:block}
 @media(min-width:761px){
+  .desk{overflow-anchor:none}
+  .desk.snap .stripe,.desk.snap .stripe *,.desk.snap .rib{transition:none!important}
+  .entry.furled{clip-path:inset(-10px 100% -30px 0)}
+  .reader.stowed{visibility:hidden}
+  .stripe .roll-face{position:absolute;inset:0;display:flex;align-items:inherit;gap:inherit;padding:inherit;pointer-events:none;
+    background:var(--c) var(--weave,none) 0 0/128px;background-blend-mode:multiply;color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
   .stripe,.rib{clip-path:inset(-10px -10px -30px -10px);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,clip-path .4s cubic-bezier(.65,0,.25,1)}
   .desk.reading .stripe,.desk.reading .rib{clip-path:inset(-10px calc(100% - var(--tab)) -30px -10px)}
+  .desk.reading .thread-tail{visibility:hidden}
   .desk.reading .entry.open .stripe{clip-path:inset(-10px -10px -30px -10px);padding-right:64px}
   .desk.reading .entry.open{z-index:4}
   .desk.reading .stripe .t{max-width:calc(var(--tab) - 40px);white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -121,7 +158,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
   .desk.reading .stripe:hover{transform:translateX(5px)}
   .desk.reading .entry.open .stripe:hover{transform:none}
   .desk.reading .stripe:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
-  .desk.reading .entry.open > .x{display:block;position:absolute;right:10px;top:50%;translate:0 -50%;z-index:2;color:var(--on);animation:x-in .3s .2s both}
+  .desk.reading .entry.open > .x{display:block;position:absolute;right:10px;top:50%;translate:0 -50%;z-index:2;color:var(--on)}
   .reader{position:absolute;left:calc(var(--tab) + 24px);right:0;top:var(--at,0px)}
   .reader.drop{animation:drop .55s cubic-bezier(.2,.8,.2,1) var(--dd,.2s) both}
   .reader.lift{animation:lift .2s cubic-bezier(.5,0,.9,.5) both}
@@ -129,7 +166,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 }
 @keyframes drop{from{clip-path:inset(0 0 100% 0);translate:0 -18px}to{clip-path:inset(0 0 -40px 0);translate:0 0}}
 @keyframes lift{from{clip-path:inset(0 0 -40px 0)}to{clip-path:inset(0 0 100% 0);translate:0 -12px}}
-@keyframes x-in{from{opacity:0}}
 .entry > .x{display:none}
 .rhead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:68px;overflow:clip;color:var(--on)}
 .rhead > *{grid-area:1/1/2/3}
@@ -232,7 +268,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 <script>
 {
 const $ = s => document.querySelector(s);
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion = matchMedia('(prefers-reduced-motion: reduce)'), reduce = motion.matches, wide = matchMedia('(min-width:761px)');
+const root = document.documentElement;
 const h = (tag, props = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -268,15 +305,22 @@ css.setProperty('--weave', `url(${tile(32, '#f4f4f4', '#dcdcdc', 1, 8).toDataURL
 /* the label: a pinked paper edge, a running stitch sewn on arrival, and a slight tilt toward the pointer.
    Fine teeth (10px apart, 3.5px deep), like real pinking shears at this size; the first cut at 30px x 9px read as a price tag */
 const label = $('#label'), PINK = 3.5;
-const pink = () => {
-  const w = label.offsetWidth, hh = label.offsetHeight, t = 5, d = PINK, n = Math.max(2, Math.round(w / t / 2) * 2), m = Math.max(2, Math.round(hh / t / 2) * 2), P = [];
+const labelScale = w => wide.matches ? w / 480 : 1;
+const pinkPolygon = (w, hh, flat = false) => {
+  if (!wide.matches) { w = Math.round(w); hh = Math.round(hh); }
+  const scale = labelScale(w), t = 5 * scale, d = flat ? 0 : PINK * scale;
+  const n = Math.max(2, Math.round(w / t / 2) * 2), m = Math.max(2, Math.round(hh / t / 2) * 2), P = [];
   for (let i = 0; i <= n; i++) P.push([i * w / n, i % 2 ? d : 0]);
   for (let j = 1; j <= m; j++) P.push([w - (j % 2 ? d : 0), j * hh / m]);
   for (let i = n - 1; i >= 0; i--) P.push([i * w / n, hh - (i % 2 ? d : 0)]);
   for (let j = m - 1; j > 0; j--) P.push([j % 2 ? d : 0, j * hh / m]);
-  label.style.clipPath = `polygon(${P.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
+  const digits = wide.matches ? 2 : 1;
+  return `polygon(${P.map(([x, y]) => `${x.toFixed(digits)}px ${y.toFixed(digits)}px`).join(',')})`;
 };
-const ro = new ResizeObserver(pink); ro.observe(label);
+new ResizeObserver(([entry]) => {
+  const { inlineSize, blockSize } = entry.borderBoxSize[0];
+  label.style.clipPath = pinkPolygon(inlineSize, blockSize);
+}).observe(label, { box: 'border-box' });
 const sv = $('#stitch'), NS = 'http://www.w3.org/2000/svg';
 for (let i = 0; i < 29; i++) for (const cls of ['sh', '']) {
   const l = document.createElementNS(NS, 'line'); if (cls) l.setAttribute('class', cls);
@@ -289,6 +333,161 @@ label.addEventListener('pointermove', e => {
   label.style.setProperty('--ry', `${(px * 7).toFixed(2)}deg`); label.style.setProperty('--rx', `${(-py * 6).toFixed(2)}deg`);
 });
 label.addEventListener('pointerleave', () => { label.style.removeProperty('--rx'); label.style.removeProperty('--ry'); });
+
+const coverThread = (() => {
+  const wrap = $('.wrap'), fine = matchMedia('(hover:hover) and (pointer:fine)');
+  const svgEl = (tag, attrs = {}) => {
+    const el = document.createElementNS(NS, tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    return el;
+  };
+  const surface = cls => svgEl('svg', { class: 'thread-decoration ' + cls, 'aria-hidden': 'true', focusable: 'false' });
+  const fiber = (parent, cls, normalized = false) => {
+    const g = svgEl('g', { class: 'thread-fiber ' + cls });
+    const paths = ['thread-shadow', '', 'thread-light'].map(c => {
+      const path = svgEl('path', { class: c });
+      if (normalized) path.setAttribute('pathLength', 1);
+      g.append(path); return path;
+    });
+    parent.append(g);
+    return { g, set: d => paths.forEach(p => p.setAttribute('d', d)) };
+  };
+  const crosses = [];
+  for (const [corner, angle, length] of [['tl', -6, 6.6], ['tr', 4, 6.8], ['br', -3, 6.7], ['bl', 7, 6.5]]) {
+    const svg = surface('corner-seam ' + corner);
+    svg.setAttribute('viewBox', '0 0 8 8');
+    svg.style.transform = `rotate(${angle}deg)`;
+    for (let i = 0; i < 2; i++) {
+      const half = (length + i) / (2 * Math.SQRT2), direction = i ? -1 : 1;
+      const ends = [[4 - half * direction, 4 - half], [4 + half * direction, 4 + half]];
+      const pass = fiber(svg, 'corner-pass ' + (i ? 'corner-over' : 'corner-under'), true);
+      pass.set(`M${ends[0].join(' ')}L${ends[1].join(' ')}`);
+      for (const [cx, cy] of ends) pass.g.append(svgEl('circle', { class: 'corner-hole', cx, cy, r: .75 }));
+      crosses.push(pass.g);
+    }
+    label.append(svg);
+  }
+  const masked = (svg, id, cls) => {
+    const defs = svgEl('defs'), mask = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: -16, y: -16 });
+    const pen = svgEl('path', { fill: 'none', stroke: 'white', 'stroke-width': 10, 'stroke-dasharray': 1, pathLength: 1 });
+    mask.append(pen); defs.append(mask); svg.append(defs);
+    const line = fiber(svg, cls); line.g.setAttribute('mask', `url(#${id})`);
+    return { pen, mask, set: d => { pen.setAttribute('d', d); line.set(d); } };
+  };
+  const cover = surface('cover-thread'), ribbon = surface('rib-thread');
+  const placeCover = () => label.parentElement.insertAdjacentElement(wide.matches ? 'afterend' : 'beforebegin', cover);
+  placeCover(); wide.addEventListener('change', placeCover);
+  const bottomLeft = label.querySelector('.corner-seam.bl');
+  const down = masked(cover, 'thread-down-mask', 'thread-run');
+  const across = masked(ribbon, 'thread-rib-mask', 'thread-run rib-seam');
+  // Only the loose thread extends beyond the ribbon's clip and over the first swatch.
+  const tailLayer = surface('thread-tail-layer'), tail = masked(tailLayer, 'thread-tail-mask', 'thread-tail');
+  const drop = 42, maxSwing = 12, sampleWindow = 80, samples = [];
+  let width = 0, animations = [], raf = 0, tip = 0, velocity = 0, target = 0, lastFrame = 0, lastMove = 0;
+  const tailPath = () => {
+    const angle = Math.asin(tip / drop);
+    const point = (x, y) => {
+      const bend = angle * (.6 + .4 * y / drop), c = Math.cos(bend), s = Math.sin(bend);
+      return `${width - 1 + x * c + y * s} ${4 + y * c - x * s}`;
+    };
+    tail.set(`M${width - 1} 4C${point(5, 5)} ${point(4, 14)} ${point(1, 21)}S${point(-4, 35)} ${point(0, drop)}`);
+  };
+  let seamBottom = 0, anchorFrame = 0;
+  const positionSeam = () => {
+    const w = wrap.getBoundingClientRect();
+    if (wide.matches) {
+      const tack = bottomLeft.getBoundingClientRect();
+      down.set(`M${tack.left + tack.width / 2 - w.left} ${tack.top + tack.height / 2 - w.top}V${seamBottom}`);
+    } else {
+      const l = label.parentElement.getBoundingClientRect();
+      down.set(`M${l.left - w.left + (l.width - label.offsetWidth) / 2 + 17.5} ${l.top - w.top + label.offsetHeight - 2}V${seamBottom}`);
+    }
+  };
+  // The tack also moves with the existing hover tilt between pointer events.
+  const trackTilt = () => {
+    anchorFrame = 0; positionSeam();
+    if (label.getAnimations().length) anchorFrame = requestAnimationFrame(trackTilt);
+  };
+  const followTack = () => { if (wide.matches && !anchorFrame) anchorFrame = requestAnimationFrame(trackTilt); };
+  for (const event of ['pointerenter', 'pointermove', 'pointerleave']) label.addEventListener(event, followTack);
+  label.addEventListener('transitionrun', ev => { if (ev.target === label && ev.propertyName === 'transform') followTack(); });
+  const layout = () => {
+    const scale = parseFloat(getComputedStyle(sv).width) / 406;
+    wrap.style.setProperty('--thread-width', `${3 * scale}px`);
+    wrap.style.setProperty('--thread-dashes', `${8 * scale}px ${6 * scale}px`);
+    const rib = $('#band > .rib'); cover.toggleAttribute('hidden', !rib);
+    if (!rib) return;
+    const w = wrap.getBoundingClientRect(), r = rib.getBoundingClientRect();
+    seamBottom = r.top - w.top + 4;
+    width = rib.clientWidth;
+    cover.setAttribute('height', Math.max(1, seamBottom + 8));
+    down.mask.setAttribute('width', w.width + 32); down.mask.setAttribute('height', seamBottom + 40);
+    positionSeam();
+    for (const part of [across, tail]) { part.mask.setAttribute('width', width + 32); part.mask.setAttribute('height', 72); }
+    // The return to the left edge is under the ribbon; its visible seam spans the whole ribbon, including the short tab.
+    across.set(`M1 4H${Math.max(1, width - 1)}`); tailPath();
+  };
+  const attach = () => {
+    const rib = $('#band > .rib');
+    if (rib) { rib.append(ribbon); $('#desk').append(tailLayer); }
+    layout();
+  };
+  const observer = new ResizeObserver(layout);
+  [wrap, label, sv, $('#tape'), $('#band')].forEach(el => observer.observe(el));
+  addEventListener('resize', layout, { passive: true });
+  const stopTail = () => { cancelAnimationFrame(raf); raf = 0; tip = velocity = target = 0; samples.length = 0; tailPath(); };
+  const canSway = () => !motion.matches && fine.matches && ribbon.isConnected && root.classList.contains('settled') &&
+    !($('#desk').classList.contains('reading') && matchMedia('(min-width:761px)').matches);
+  const sway = now => {
+    if (!canSway()) { stopTail(); return; }
+    const dt = Math.max(0, now - lastFrame) / 1000; lastFrame = now;
+    const rest = now - lastMove < sampleWindow ? target : 0;
+    // Track a steady breeze without overshoot, then ring freely after release.
+    const decay = rest ? 30 : 4.3, omega = rest ? 0 : 13;
+    const e = Math.exp(-decay * dt), c = Math.cos(omega * dt), s = omega ? Math.sin(omega * dt) / omega : dt;
+    const old = tip - rest;
+    tip = rest + e * (old * c + (velocity + decay * old) * s);
+    velocity = e * (velocity * c - (decay * velocity + (decay * decay + omega * omega) * old) * s);
+    if (Math.abs(tip) > maxSwing) { tip = Math.sign(tip) * maxSwing; velocity = 0; }
+    if (now - lastMove >= 1450 || (!rest && Math.abs(tip) < .025 && Math.abs(velocity) < .4)) { stopTail(); return; }
+    tailPath(); raf = requestAnimationFrame(sway);
+  };
+  addEventListener('pointermove', ev => {
+    if (ev.pointerType !== 'mouse' || !canSway()) { samples.length = 0; return; }
+    const now = ev.timeStamp, cutoff = now - sampleWindow;
+    if (samples.length && samples[samples.length - 1].t < cutoff) samples.length = 0;
+    samples.push({ x: ev.clientX, t: now });
+    while (samples.length > 1 && samples[1].t <= cutoff) samples.shift();
+    const first = samples[0], next = samples[1];
+    if (!next || now <= first.t) return;
+    const startX = first.t < cutoff ? first.x + (next.x - first.x) * (cutoff - first.t) / (next.t - first.t) : first.x;
+    const speed = (ev.clientX - startX) / Math.min(sampleWindow, now - first.t);
+    if (!speed) { target = 0; return; }
+    const r = ribbon.getBoundingClientRect(), y = ev.clientY - (r.top + 4);
+    const distance = Math.hypot(ev.clientX - (r.right - 1), Math.max(0, -y, y - drop));
+    const weight = 1 - .6 * Math.min(1, Math.max(0, (distance - 150) / 550));
+    const amplitude = Math.min(maxSwing, 50 * Math.abs(speed) / (3 + 2 * Math.abs(speed)));
+    target = Math.sign(speed) * amplitude * weight;
+    lastMove = now;
+    if (!raf) { lastFrame = now; raf = requestAnimationFrame(sway); }
+  }, { passive: true });
+  addEventListener('blur', stopTail); document.addEventListener('visibilitychange', () => { if (document.hidden) stopTail(); });
+  motion.addEventListener('change', () => { if (motion.matches) stopTail(); }); fine.addEventListener('change', stopTail);
+  const finish = () => { animations.forEach(a => a.cancel()); animations = []; stopTail(); };
+  const sew = () => {
+    layout();
+    const draw = (el, delay, duration, cross = false) => {
+      const frames = cross ? [{ strokeDashoffset: '1', opacity: 0 }, { strokeDashoffset: '.999', opacity: 1, offset: .001 }, { strokeDashoffset: '0', opacity: 1 }] :
+        [{ strokeDashoffset: '1' }, { strokeDashoffset: '0' }];
+      const a = el.animate(frames, { delay, duration, easing: 'linear', fill: 'both' }); animations.push(a);
+      return a.finished.catch(() => {});
+    };
+    // Eight 85 ms passes, then 900 ms down the cloth, along the ribbon and out into the loose end.
+    return Promise.all([...crosses.map((el, i) => draw(el, i * 85, 85, true)),
+      draw(down.pen, 680, 300), draw(across.pen, 980, 520), draw(tail.pen, 1500, 80)]);
+  };
+  return { attach, sew, finish };
+})();
 
 /* "Web Swatches" is sewn on arrival, stroke by stroke in writing order, in satin stitch like a machine-embroidered monogram;
    the running stitch under it follows. Outlines: Host Grotesk ExtraBold (OFL), with a centre line drawn for each stroke.
@@ -344,54 +543,114 @@ const sewing = (() => {
 })();
 const nm = $('#nm'), ncv = h('canvas', { 'aria-hidden': 'true' }), nx = ncv.getContext('2d');
 nm.append(ncv); nm.style.width = sewing.em + 'em';
-new ResizeObserver(() => {   // the label keeps the finished name; the opening sews it
-  const d = Math.min(2, devicePixelRatio || 1), f = parseFloat(getComputedStyle(nm).fontSize) || 50;
-  ncv.width = Math.round(nm.offsetWidth * d); ncv.height = Math.round(nm.offsetHeight * d); sewing.paint(nx, f / 1000 * d, 1000 / f, Infinity);
-}).observe(nm);
+const titleMetrics = () => {
+  const style = getComputedStyle(nm), font = parseFloat(style.fontSize);
+  return { width: parseFloat(style.width), height: parseFloat(style.height), font,
+    thread: 1000 / font * labelScale(parseFloat(getComputedStyle(label).width)) };
+};
+const fitCanvas = (canvas, metrics, zoom = 1) => {
+  const density = (devicePixelRatio || 1) * zoom;
+  canvas.width = Math.round(metrics.width * density); canvas.height = Math.round(metrics.height * density);
+  return metrics.font * density / 1000;
+};
+const drawTitle = () => {
+  const metrics = titleMetrics();
+  sewing.paint(nx, fitCanvas(ncv, metrics), metrics.thread, Infinity);
+};
+const observeTitle = observer => {
+  observer.observe(nm);
+  // Moving the window between displays can change the backing resolution alone.
+  if ('devicePixelContentBoxSize' in ResizeObserverEntry.prototype)
+    observer.observe(ncv, { box: 'device-pixel-content-box' });
+};
+observeTitle(new ResizeObserver(drawTitle));
 
 /* the opening, after Woven Atlas: the label paper fills the screen and the name is sewn large in the middle; then the paper
    draws in to the label, the name rides up into its place, and the page is laid out row by row, each row from the left.
    Any click, key or scroll skips it; a link to an entry, or reduced motion, never shows it */
-const root = document.documentElement;
+let stitchTimer = 0;
 const reveal = () => {
-  let i = 0;
+  let i = 0; const rows = [];
   for (const el of [$('.vol'), 'stitch', $('.cnt'), $('#tape'), ...band.children]) {
     const d = i++ * 75;
-    if (el === 'stitch') { setTimeout(() => label.classList.add('sewn'), d); continue; }
+    if (el === 'stitch') { stitchTimer = setTimeout(() => label.classList.add('sewn'), d); continue; }
     if (el.hidden) continue;
-    const end = e => { if (e.target !== el) return; el.classList.remove('rv'); el.removeEventListener('animationend', end); };
-    el.style.setProperty('--d', d + 'ms'); el.classList.add('rv'); el.addEventListener('animationend', end);
+    el.style.setProperty('--d', d + 'ms'); el.classList.add('rv');
+    rows.push(Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))).then(() => el.classList.remove('rv')));
   }
-  setTimeout(() => root.classList.remove('revealing'), i * 75 + 900);
+  return Promise.all(rows);
 };
-if (!root.classList.contains('opening')) { label.classList.add('sewn'); $('#intro').remove(); }
+if (!root.classList.contains('opening')) { root.classList.add('settled'); label.classList.add('sewn'); $('#intro').remove(); coverThread.finish(); }
 else {
   const intro = $('#intro'), paper = intro.firstElementChild, cv = h('canvas', { 'aria-hidden': 'true' }), x = cv.getContext('2d');
   intro.append(cv); scrollTo(0, 0);
-  const W = nm.offsetWidth, H = nm.offsetHeight, f = parseFloat(getComputedStyle(nm).fontSize) || 50, dpr = Math.min(2, devicePixelRatio || 1);
-  const ir = intro.getBoundingClientRect(), Z = Math.max(1, Math.min(ir.width * (ir.width < 600 ? .76 : .62) / W, ir.height * .24 / H, 3));
-  Object.assign(cv.style, { width: W + 'px', height: H + 'px', marginLeft: -W / 2 + 'px', marginTop: -H / 2 + 'px', transform: `translate(0px,0px) scale(${Z})` });
-  cv.width = Math.round(W * dpr * Z); cv.height = Math.round(H * dpr * Z);
-  const k = f / 1000 * dpr * Z, px = 1000 / f, ac = new AbortController();
-  let raf = 0, timer = 0, over = false;
-  const leave = () => { over = true; ac.abort(); cancelAnimationFrame(raf); clearTimeout(timer); intro.remove(); };
-  const skip = () => { if (over) return; leave(); root.classList.remove('opening'); label.classList.add('sewn'); };
-  const land = () => { if (over) return; leave(); root.classList.replace('opening', 'revealing'); reveal(); };
-  const move = () => {   // the paper draws in to the label (inside its pinked teeth) while the name rides up to its place
-    const r = nm.getBoundingClientRect(), l = label.getBoundingClientRect(), o = intro.getBoundingClientRect(), t = PINK;
-    cv.style.transform = `translate(${r.left + r.width / 2 - (o.left + o.width / 2)}px,${r.top + r.height / 2 - (o.top + o.height / 2)}px) scale(1)`;
-    paper.style.clipPath = `inset(${l.top - o.top + t}px ${o.right - l.right + t}px ${o.bottom - l.bottom + t}px ${l.left - o.left + t}px)`;
-    timer = setTimeout(land, 920);
+  const ac = new AbortController(), timing = { duration: 900, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'both' };
+  let raf = 0, timer = 0, over = false, landed = false, zoom, k, thread, sewn = 0;
+  let paperFold, titleFold;
+  const foldFrames = () => {
+    const r = nm.getBoundingClientRect(), l = label.getBoundingClientRect(), o = intro.getBoundingClientRect();
+    const dx = l.left - o.left, dy = l.top - o.top;
+    let sheet;
+    if (wide.matches) {
+      // Both papers use the same border box and cuts at the handoff.
+      Object.assign(paper.style, { width: l.width + 'px', height: l.height + 'px' });
+      sheet = [
+        { transform: `translate(0px,0px) scale(${o.width / l.width},${o.height / l.height})`, clipPath: pinkPolygon(l.width, l.height, true) },
+        { transform: `translate(${dx}px,${dy}px) scale(1,1)`, clipPath: pinkPolygon(l.width, l.height) }
+      ];
+    } else {
+      paper.style.width = paper.style.height = '';
+      sheet = [{ clipPath: 'inset(0px)' }, { clipPath: `inset(${dy + PINK}px ${o.right - l.right + PINK}px ${o.bottom - l.bottom + PINK}px ${dx + PINK}px)` }];
+    }
+    const title = [{ transform: `translate(0px,0px) scale(${zoom})` },
+      { transform: `translate(${r.left + r.width / 2 - o.left - o.width / 2}px,${r.top + r.height / 2 - o.top - o.height / 2}px) scale(1)` }];
+    return [sheet, title];
+  };
+  const sizeIntro = () => {
+    if (over || landed) return;
+    const ir = intro.getBoundingClientRect(), metrics = titleMetrics(), { width, height } = metrics;
+    zoom = Math.max(1, Math.min(ir.width * (ir.width < 600 ? .76 : .62) / width, ir.height * .24 / height, 3));
+    Object.assign(cv.style, { width: width + 'px', height: height + 'px', marginLeft: -width / 2 + 'px', marginTop: -height / 2 + 'px', transform: `scale(${zoom})` });
+    k = fitCanvas(cv, metrics, zoom); thread = metrics.thread; sewing.paint(x, k, thread, sewn);
+    if (paperFold) {
+      const [sheet, title] = foldFrames();
+      paperFold.effect.setKeyframes(sheet); titleFold.effect.setKeyframes(title);
+    }
+  };
+  const sizing = new ResizeObserver(sizeIntro);
+  sizing.observe(intro); sizing.observe(label, { box: 'border-box' }); observeTitle(sizing); sizeIntro();
+  const removeIntro = () => {
+    sizing.disconnect(); paperFold?.cancel(); titleFold?.cancel(); intro.remove();
+  };
+  const finish = () => {
+    if (over) return; over = true; ac.abort(); cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(stitchTimer); removeIntro();
+    root.classList.remove('opening', 'revealing'); root.classList.add('settled'); label.classList.add('sewn');
+    document.querySelectorAll('.rv').forEach(el => el.classList.remove('rv')); band.classList.remove('weave'); coverThread.finish();
+  };
+  const skip = ev => {
+    if (over) return;
+    if (ev?.type === 'click' || ev?.type === 'keydown') { ev.preventDefault(); ev.stopImmediatePropagation(); }
+    finish();
+  };
+  const land = () => {
+    if (over || landed) return; landed = true; removeIntro(); root.classList.replace('opening', 'revealing');
+    Promise.all([reveal(), coverThread.sew()]).then(finish);
+  };
+  const move = () => {
+    const [sheet, title] = foldFrames();
+    paperFold = paper.animate(sheet, timing); titleFold = cv.animate(title, timing);
+    paperFold.finished.then(land, () => {});
   };
   const t0 = performance.now() + 150;
   const tick = now => {
     const p = Math.max(0, (now - t0) / sewing.T);
-    sewing.paint(x, k, px, p >= 1 ? Infinity : sewing.all * p);
+    sewn = p >= 1 ? Infinity : sewing.all * p; sewing.paint(x, k, thread, sewn);
     if (p < 1) raf = requestAnimationFrame(tick); else timer = setTimeout(move, 220);
   };
   raf = requestAnimationFrame(tick);
-  intro.addEventListener('click', e => { e.stopPropagation(); skip(); }, { signal: ac.signal });
-  for (const ev of ['keydown', 'wheel', 'touchmove']) addEventListener(ev, skip, { signal: ac.signal, capture: true, passive: true });
+  for (const ev of ['click', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, skip, { signal: ac.signal, capture: true, passive: ev === 'wheel' || ev === 'touchmove' });
+  motion.addEventListener('change', ev => { if (ev.matches) skip(); }, { signal: ac.signal });
+  addEventListener('hashchange', () => { if (location.hash.length > 1) skip(); }, { signal: ac.signal });
 }
 
 /* entries */
@@ -408,19 +667,36 @@ const norm = d => {
 const onColor = c => { const [r, g, b] = hex(c).map(v => { v /= 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b > .3 ? '#1f201c' : '#f8f6ef'; };
 const still = m => m ? (m.poster || (m.type === 'image' ? m.src : '')) : '';
 let raw = [], items = [], openId = null, first = true;
-const band = $('#band'), count = $('#count'), desk = $('#desk'), reader = $('#reader'), wide = matchMedia('(min-width: 761px)');
+const band = $('#band'), count = $('#count'), desk = $('#desk'), reader = $('#reader');
 let sheets = new Map(), seq = 0, hold = false;   // pages already built; seq lets a newer click cancel the rest of an older one; hold keeps the desk from shrinking mid-move
 const byId = id => items.find(it => it.id === id);
 const entryOf = id => document.getElementById('e-' + id);
 
+const stripeText = (row, it, ts) => {
+  row.querySelector('.t').replaceChildren(...hl(it.title || '未命名', ts));
+  row.querySelector('.k').replaceChildren(...hl(ts.length && !row.classList.contains('miss') ? snippet(it, ts) : it.kind, ts));
+};
+// The buttons stay in DOM/tab order. A slot can change cloth without moving its button or its close control.
+const bindStripe = (row, it, ts) => {
+  if (row.item !== it) {
+    row.item = it; row.id = 'e-' + it.id;
+    row.style.setProperty('--c', it.color); row.style.setProperty('--on', onColor(it.color));
+    row.style.viewTransitionName = 'vt-' + it.id.replace(/[^\w-]/g, '_');
+    row.querySelector('.d').textContent = it.added;
+    const peek = row.querySelector('.peek'); peek.replaceChildren();
+    if (row.firstElementChild.matches(':hover,:focus')) wantPeek(it, peek);
+  }
+  stripeText(row, it, ts);
+};
 const stripeFor = (it, i) => {
-  const peek = h('span', { class: 'peek' });
-  const stripe = h('button', { class: 'stripe', 'aria-controls': 'reader',
-    onclick: () => openId === it.id ? close() : open(it.id),
-    onpointerenter: () => wantPeek(it, peek), onfocus: () => wantPeek(it, peek) },
-    h('span', { class: 't', text: it.title || '未命名' }), h('span', { class: 'k', text: it.kind }), h('span', { class: 'd', text: it.added }), peek);
-  return h('article', { class: 'entry', id: 'e-' + it.id, style: `--c:${it.color};--on:${onColor(it.color)};--i:${i};view-transition-name:vt-${it.id.replace(/[^\w-]/g, '_')}` },
-    stripe, h('button', { class: 'x', type: 'button', 'aria-label': '合上', onclick: () => close() }));
+  const row = h('article', { class: 'entry', style: `--i:${i}` }), peek = h('span', { class: 'peek' });
+  const preview = () => wantPeek(row.item, peek);
+  row.append(h('button', { class: 'stripe', 'aria-controls': 'reader',
+    onclick: () => (openId === row.item.id || (openId && wide.matches && row.classList.contains('open'))) ? close() : open(row.item.id),
+    onpointerenter: preview, onfocus: preview },
+    h('span', { class: 't' }), h('span', { class: 'k' }), h('span', { class: 'd' }), peek),
+    h('button', { class: 'x', type: 'button', 'aria-label': '合上', onclick: () => close() }));
+  bindStripe(row, it, []); return row;
 };
 const wantPeek = (it, peek) => { const s = still(it.media[0]); if (s && !peek.firstChild) peek.append(h('img', { src: s, alt: '', decoding: 'async' })); };
 
@@ -473,20 +749,27 @@ const stopMedia = () => { const s = reader.querySelector('.sheet'); if (!s) retu
 
 const setHash = id => { try { history.replaceState(null, '', id ? '#' + id : location.pathname + location.search); } catch {} };
 const rolled = () => new Promise(r => { const t = setTimeout(r, 1200), f = ev => { if (ev.target !== reader) return; reader.removeEventListener('animationend', f); clearTimeout(t); r(); }; reader.addEventListener('animationend', f); });   // the page has rolled up
-const fit = () => { const e = openId && wide.matches && entryOf(openId); return e ? e.offsetTop + e.offsetHeight + reader.offsetHeight : band.offsetHeight; };   // desk height the page needs
+const belowDesk = () => parseFloat(getComputedStyle(desk.parentElement).paddingBottom);
+const fit = (e = wide.matches && band.querySelector('.entry.open')) => e
+  ? Math.max(band.offsetHeight, e.offsetTop + e.offsetHeight + reader.offsetHeight, e.offsetTop + innerHeight - 12 - belowDesk())
+  : band.offsetHeight;
 const place = () => {   // hang the page from the bottom of the open bar, and make the desk tall enough to hold it
-  const e = openId && entryOf(openId);
-  if (e && wide.matches) reader.style.setProperty('--at', e.offsetTop + e.offsetHeight + 'px');
-  if (hold) { desk.style.minHeight = Math.max(fit(), desk.offsetHeight) + 'px'; return; }   // a shorter desk would make the browser snap the scroll
-  desk.style.minHeight = e && wide.matches ? fit() + 'px' : '';
+  const e = wide.matches && band.querySelector('.entry.open');
+  if (e) reader.style.setProperty('--at', e.offsetTop + e.offsetHeight + 'px');
+  if (hold) { desk.style.minHeight = Math.max(fit(e), desk.offsetHeight) + 'px'; return; }   // a shorter desk would make the browser snap the scroll
+  desk.style.minHeight = e ? fit(e) + 'px' : '';
 };
 const room = () => root.scrollHeight - desk.offsetHeight + fit() - innerHeight;   // furthest scroll once the desk fits its page
-const glide = y => new Promise(r => {   // smooth scroll that says when it's done
-  y = Math.max(0, Math.round(y)); if (Math.abs(y - scrollY) < 3) return r();
-  const t = setTimeout(r, 1500); addEventListener('scrollend', () => { clearTimeout(t); r(); }, { once: true });
+const glide = (y, signal) => new Promise(done => {
+  y = Math.max(0, Math.min(Math.round(y), root.scrollHeight - innerHeight)); if (Math.abs(y - scrollY) < 1) return done();
+  const finish = () => { clearTimeout(timer); removeEventListener('scrollend', finish); signal?.removeEventListener('abort', stop); done(); };
+  const stop = () => { scrollTo(0, scrollY); finish(); };
+  const timer = setTimeout(finish, 1500);
+  addEventListener('scrollend', finish); signal?.addEventListener('abort', stop, { once: true });
   scrollTo({ top: y, behavior: 'smooth' });
 });
-new ResizeObserver(place).observe(reader); new ResizeObserver(place).observe(band); wide.addEventListener('change', place);
+new ResizeObserver(place).observe(reader); new ResizeObserver(place).observe(band);
+addEventListener('resize', place, { passive: true });
 const faceFor = it => h('div', { class: 'face', style: `--c:${it.color};--on:${onColor(it.color)}` }, h('h2', { class: 't', text: it.title || '未命名' }));
 const readerFor = (it, roll) => {   // the page: on a phone it has its own header and the swatch row; on a desk the open stripe is its header
   const sheet = sheets.get(it.id) || sheetFor(it); sheets.set(it.id, sheet);
@@ -510,36 +793,183 @@ const readerFor = (it, roll) => {   // the page: on a phone it has its own heade
     sheet,
     h('nav', { class: 'chips', 'aria-label': '换一样' }, visible().map(v => h('button', { class: 'sw', type: 'button', 'aria-label': v.title || '未命名', 'aria-current': v.id === it.id ? 'true' : null,
       'data-id': v.id, style: `--c:${v.color}`, onclick: () => { if (v.id !== openId) open(v.id); } }))));
-  const cur = reader.querySelector('.sw[aria-current]'); if (cur) requestAnimationFrame(() => cur.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  const cur = reader.querySelector('.sw[aria-current]'); if (cur && !wide.matches) requestAnimationFrame(() => cur.scrollIntoView({ inline: 'center', block: 'nearest' }));
   return sheet;
 };
 const mark = id => {   // which stripe is the open bar
   band.querySelectorAll('.entry.open').forEach(x => { x.classList.remove('open'); x.querySelector('.stripe').removeAttribute('aria-current'); });
   const e = id && entryOf(id); if (e) { e.classList.add('open'); e.querySelector('.stripe').setAttribute('aria-current', 'true'); }
 };
+const visible = () => items.filter(it => { const e = entryOf(it.id); return e && !e.classList.contains('miss'); });
+const rowSlots = () => [...band.querySelectorAll('.entry:not(.miss)')];
+const readingOrder = (list, id) => {
+  const first = list.find(it => it.id === id);
+  return first ? [first, ...list.filter(it => it !== first)] : list;
+};
+const dressRows = (slots, order) => {
+  const ts = terms();
+  order.forEach((it, i) => { if (slots[i].item !== it) bindStripe(slots[i], it, ts); });
+};
+
+let finishDeskTurn = null, bookmark = null;
+const deskY = () => scrollY + desk.getBoundingClientRect().top;
+// Closing returns to where the reader was: the same scroll if it is the swatch first opened, otherwise the closed
+// swatch lands at the height the first one was clicked at. Never past what the closed list can scroll to.
+const landingY = (saved, row) => {
+  const same = !row || row.classList.contains('miss') || row.item.id === saved.id;
+  const y = same ? saved.y : deskY() + row.offsetTop - saved.top;
+  return Math.max(0, Math.min(Math.round(y), room()));
+};
+
+const oldCloth = row => h('span', { class: 'roll-face', 'aria-hidden': 'true',
+  style: `--c:${row.item.color};--on:${onColor(row.item.color)}` },
+  [...row.querySelector('.stripe').children].filter(el => !el.classList.contains('peek')).map(el => el.cloneNode(true)));
+const pageMotion = name => reader.getAnimations().find(a => a.animationName === name)?.finished.catch(() => {});
+const turnOnDesk = async (id, o) => {
+  finishDeskTurn?.();
+  const my = ++seq, from = openId, it = id && byId(id), slots = rowSlots(), list = visible(), order = readingOrder(list, id);
+  const swap = !!(from && id), header = slots[0], source = entryOf(id || from);
+  const index = key => list.findIndex(v => v.id === key);
+  const adjacent = swap && Math.abs(index(from) - index(id)) === 1;
+  const home = slots[index(id || from)];
+  const near = home && home.offsetTop - header.offsetTop <= innerHeight * .8;
+  const quick = !!o.instant || motion.matches;
+  const focused = document.activeElement, takeFocus = !o.quiet && (o.focus || !id || band.contains(focused));
+  if (id && !bookmark && source) bookmark = { id, y: scrollY, top: source.getBoundingClientRect().top };
+  const saved = bookmark, tops = !quick && !adjacent && new Map(slots.map(row => [row.item.id, row.offsetTop]));
+  const effects = [], faces = [], controller = new AbortController();
+  let arranged = false, pageReady = false, arrived = false, destination;
+  hold = true; desk.style.minHeight = desk.offsetHeight + 'px';
+  openId = id; setHash(id);
+
+  const slideEase = 'cubic-bezier(.2,.8,.2,1)', rollEase = 'cubic-bezier(.5,0,.2,1)';
+  const play = (el, frames, duration, easing = rollEase, delay = 0) => {
+    const a = el.animate(frames, { duration, easing, delay, fill: 'backwards' });
+    effects.push(a); return a.finished.catch(() => {});
+  };
+  const rollRow = (row, unroll, short) => {
+    const shut = 'inset(-10px 100% -30px 0px)';
+    const cut = short ? 'inset(-10px calc(100% - var(--tab)) -30px -10px)' : 'inset(-10px -10px -30px -10px)';
+    row.classList.toggle('furled', !unroll);
+    return play(row, { clipPath: unroll ? [shut, cut] : [cut, shut] }, unroll ? 520 : 220);
+  };
+  const rollOver = async (row, face, short, waitForScroll) => {
+    // Peeling the old face from the left exposes the actual new cloth and lettering beneath it.
+    row.querySelector('.stripe').append(face); faces.push(face);
+    if (waitForScroll) { await waitForScroll; if (my !== seq) return; }
+    const end = short ? 'calc(var(--tab) + 8px)' : '100%';
+    await play(face, { clipPath: ['inset(0 0 0 0)', `inset(0 0 0 ${end})`] }, 520); face.remove();
+  };
+  const arrange = () => {
+    if (arranged) return; arranged = true;
+    dressRows(slots, order);
+    if (!id && !desk.classList.contains('snap')) {
+      // Seed the lengths in their new slots: the returning swatch is already full, every other one starts short.
+      desk.classList.add('snap'); mark(from); void band.offsetWidth; desk.classList.remove('snap');
+    }
+    mark(id); desk.classList.toggle('reading', !!id); root.classList.toggle('reading', !!id);
+    if (takeFocus && (focused === document.activeElement || document.activeElement === document.body || band.contains(document.activeElement)))
+      entryOf(id || from)?.querySelector('.stripe').focus({ preventScroll: true });
+  };
+  const setPage = () => {
+    if (pageReady) return; pageReady = true;
+    stopMedia(); reader.classList.remove('lift', 'drop');
+    if (it) { const sheet = readerFor(it, false); if (it.media.length) show(it, sheet, 0, true); }
+    else reader.replaceChildren();
+    place();
+  };
+  const scrollTarget = () => {
+    if (o.stay || (swap && id === from)) return null;
+    if (destination === undefined) destination = id ? deskY() + header.offsetTop - 12 : saved ? landingY(saved, entryOf(from)) : scrollY;
+    return destination;
+  };
+  const travel = async () => {
+    const y = scrollTarget(); if (y === null) return;
+    await glide(y, controller.signal);
+    if (my !== seq) return;
+    if (Math.abs(scrollY - y) > 1) scrollTo(0, y);
+    arrived = true;
+  };
+  const finish = () => {
+    ++seq; controller.abort(); effects.forEach(a => a.cancel()); faces.forEach(el => el.remove());
+    desk.classList.add('snap'); slots.forEach(row => row.classList.remove('furled'));
+    arrange(); setPage(); reader.classList.remove('stowed', 'lift', 'drop');
+    const y = arrived ? null : scrollTarget();
+    hold = false; place(); if (y !== null) scrollTo(0, y);
+    if (!id) bookmark = null;
+    void band.offsetWidth; desk.classList.remove('snap'); finishDeskTurn = null;
+  };
+  finishDeskTurn = finish;
+  if (quick) { finish(); return; }
+
+  const folding = [];
+  if (from && reader.firstChild) {
+    reader.classList.remove('drop'); reader.classList.add('lift'); folding.push(pageMotion('lift'));
+  }
+  if (id && source && (swap ? !adjacent : !near)) folding.push(rollRow(source, false, swap));
+  if (folding.length) { await Promise.all(folding); if (my !== seq) return; }
+  if (!id && source && !near) { await rollRow(source, false, false); if (my !== seq) return; }
+
+  const oldHeader = swap && oldCloth(header), oldTab = adjacent && oldCloth(source);
+  source?.classList.remove('furled'); reader.classList.add('stowed');
+  arrange(); setPage();
+  const moving = [];
+  if (!adjacent) {
+    const deltas = slots.map(row => tops.get(row.item.id) - row.offsetTop);
+    slots.forEach((row, i) => {
+      if ((swap || !near) && (row.item.id === from || row.item.id === id)) return;
+      if (deltas[i]) moving.push(play(row, { transform: [`translateY(${deltas[i]}px)`, 'none'] }, 360, slideEase));
+    });
+  }
+  if (id) play(header.querySelector('.x'), { opacity: [0, 1] }, 300, 'ease', 200);
+  if (swap) {
+    const returned = entryOf(from);
+    moving.push(adjacent ? rollOver(returned, oldTab, true) : rollRow(returned, true, true));
+    const revealAtTop = Math.abs(header.getBoundingClientRect().top - 12) > 1
+      ? (adjacent ? travel() : Promise.all(moving).then(() => { if (my === seq) return travel(); })) : null;
+    if (!revealAtTop) arrived = true;
+    moving.push(rollOver(header, oldHeader, false, revealAtTop));
+    await Promise.all(moving);
+  } else {
+    const unrolling = id ? header : entryOf(from);
+    if (!near) unrolling?.classList.add('furled');
+    const clip = band.querySelector('.rib').getAnimations().find(a => a.transitionProperty === 'clip-path');
+    moving.push(clip?.finished.catch(() => {}));
+    await Promise.all(moving); if (my !== seq) return;
+    await travel(); if (my !== seq) return;
+    if (!near && unrolling) await rollRow(unrolling, true, false);
+  }
+  if (my !== seq) return;
+  if (id) {
+    reader.style.setProperty('--dd', '0s'); reader.classList.remove('stowed'); reader.classList.add('drop');
+    await pageMotion('drop'); if (my !== seq) return;
+  }
+  finish();
+};
 const open = async (id, o = {}) => {
-  const it = byId(id), e = entryOf(id); if (!it || !e || (openId === id && !o.again)) return;
-  const my = ++seq, quick = o.instant || reduce, keys = document.activeElement?.classList.contains('stripe');
-  const swap = !quick && desk.classList.contains('reading') && reader.firstChild, roll = swap && !wide.matches;
-  hold = !!swap && !roll; openId = id; setHash(id);
+  const it = byId(id), e = entryOf(id); if (!it || !e || e.classList.contains('miss')) return;
+  if (openId === id && !o.again) {
+    if (wide.matches && o.focus) { finishDeskTurn?.(); entryOf(id).querySelector('.stripe').focus({ preventScroll: true }); }
+    return;
+  }
+  if (wide.matches) return turnOnDesk(id, o);
+  ++seq;
+  const quick = o.instant || reduce, keys = document.activeElement?.classList.contains('stripe');
+  const roll = !quick && desk.classList.contains('reading') && reader.firstChild;
+  hold = false; openId = id; setHash(id);
   if (keys) e.querySelector('.stripe').focus({ preventScroll: true });
-  if (hold) { reader.classList.remove('drop'); reader.classList.add('lift'); await rolled(); if (my !== seq) return; }   // desk: the old page rolls up into its bar
-  mark(id); desk.classList.add('reading'); root.classList.add('reading');        // the clicked stripe runs out to full length, the old bar runs back
+  mark(id); desk.classList.add('reading'); root.classList.add('reading');
   stopMedia(); const sheet = readerFor(it, roll);
   reader.classList.remove('lift', 'drop'); place();
-  if (!quick && !roll) { reader.style.setProperty('--dd', swap ? '.26s' : '.22s'); void reader.offsetWidth; reader.classList.add('drop'); }   // then the page slides down from under it
+  if (!quick && !roll) { void reader.offsetWidth; reader.classList.add('drop'); }
   if (it.media.length) show(it, sheet, 0, true);
-  if (!wide.matches) { if (!o.stay && !roll) reader.querySelector('.x').focus({ preventScroll: true }); return; }
-  if (o.stay) return;
-  const bar = e.getBoundingClientRect(), need = bar.height + reader.offsetHeight + 24;   // bring the whole page into view if it fits
-  let to = bar.top; if (to + need > innerHeight) to = Math.max(12, innerHeight - need); if (bar.top < 12) to = 12;
-  const y = Math.min(scrollY + bar.top - to, room());
-  if (quick) { if (Math.abs(y - scrollY) > 4) scrollTo(0, y); } else await glide(y);
-  if (my === seq) { hold = false; place(); }
+  if (!o.stay && !roll) reader.querySelector('.x').focus({ preventScroll: true });
 };
 const close = async (o = {}) => {
-  if (!openId) return; const my = ++seq, e = entryOf(openId), quick = o.instant || reduce;
-  hold = !quick && wide.matches; openId = null; setHash('');
+  if (!openId) return;
+  if (wide.matches) return turnOnDesk(null, o);
+  const my = ++seq, e = entryOf(openId), quick = o.instant || reduce;
+  hold = false; openId = null; setHash('');
   if (!quick) {   // the page rolls up first; if the list alone can't fill the window from here, glide back up at the same time
     reader.classList.remove('drop'); reader.classList.add('lift');
     await Promise.all([rolled(), glide(Math.min(scrollY, room()))]); if (my !== seq) return;
@@ -548,21 +978,30 @@ const close = async (o = {}) => {
   desk.classList.remove('reading'); root.classList.remove('reading'); desk.style.minHeight = ''; mark(null);       // then every stripe runs back out
   if (e && !o.quiet) e.querySelector('.stripe').focus({ preventScroll: true });
 };
-const visible = () => items.filter(it => { const e = entryOf(it.id); return e && !e.classList.contains('miss'); });
-const step = d => { const v = visible(), k = v.findIndex(it => it.id === openId); if (k < 0) return; const nx = v[k + d]; if (nx) open(nx.id); };
+const step = d => { const v = visible(), k = v.findIndex(it => it.id === openId); if (k < 0) return; const nx = v[k + d]; if (nx) open(nx.id, { focus: wide.matches }); };
+wide.addEventListener('change', () => {
+  finishDeskTurn?.();
+  if (wide.matches && openId) open(openId, { instant: true, again: true });
+  else if (!wide.matches) { dressRows(rowSlots(), visible()); mark(openId); bookmark = null; }
+  place();
+});
+motion.addEventListener('change', ev => { if (ev.matches) finishDeskTurn?.(); });
 
 const render = () => {
-  const keep = openId;
+  finishDeskTurn?.();
+  const keep = openId, focus = wide.matches && band.contains(document.activeElement);
+  if (keep && wide.matches) { hold = true; desk.style.minHeight = desk.offsetHeight + 'px'; }
   if (keep) stopMedia();
   sheets = new Map();
   none = h('p', { class: 'none', hidden: true, style: 'view-transition-name:none-msg' });
   band.replaceChildren(h('i', { class: 'rib', style: 'view-transition-name:rib-a' }), ...(items.length ? items.map(stripeFor) : [h('p', { class: 'empty', text: '还没有收藏' })]), none, h('i', { class: 'rib', style: 'view-transition-name:rib-b' }));
+  coverThread.attach();
   filter();
   count.textContent = `2026 · ${items.length} 样`;
-  if (first) { first = false; if (!reduce && !document.documentElement.classList.contains('opening')) { band.classList.add('weave'); setTimeout(() => band.classList.remove('weave'), 900 + items.length * 70); } }
+  first = false;   // reveal() owns the initial rows; hash / skipped / reduced-motion visits are already complete.
   const want = keep || location.hash.slice(1);   // after a live update, reopen what was being read, in place
-  if (want && byId(want)) open(want, { instant: true, stay: !!keep, again: !!keep });
-  else if (keep) close({ instant: true, quiet: true });
+  if (want && byId(want) && !entryOf(want).classList.contains('miss')) open(want, { instant: true, stay: !!keep, again: !!keep, focus });
+  else if (keep) close({ instant: true, quiet: true, stay: true });
 };
 
 addEventListener('keydown', e => {
@@ -570,10 +1009,11 @@ addEventListener('keydown', e => {
   if (e.key === '/' && !e.target.closest('input,textarea')) { e.preventDefault(); q.focus(); return; }
   if (!openId || e.target.closest('input,textarea')) return;
   if (e.key === 'Escape') close();
-  else if (e.key === 'ArrowRight' && !e.target.closest('pre')) step(1);
-  else if (e.key === 'ArrowLeft' && !e.target.closest('pre')) step(-1);
+  else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('pre')) {
+    if (wide.matches) e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1);
+  }
 });
-addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && byId(id)) open(id); else if (!id && openId) close(); });
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && byId(id)) open(id, { instant: wide.matches }); else if (!id && openId) close(); });
 
 /* search: a tape measure laid across the cover. Every word must turn up somewhere in an entry; the misses fold away,
    matches get a chalk line, and when the hit is deep in the text a snippet stands in for the kind */
@@ -612,24 +1052,26 @@ const snippet = (it, ts) => {
   return it.kind;
 };
 const filter = () => {
-  const ts = terms(); let n = 0;
-  items.forEach(it => {
-    const e = entryOf(it.id); if (!e) return;
-    const ok = ts.every(t => it._hay.includes(t)); e.classList.toggle('miss', !ok); if (ok) n++;
-    e.querySelector('.t').replaceChildren(...hl(it.title || '未命名', ts));
-    e.querySelector('.k').replaceChildren(...hl(ts.length && ok ? snippet(it, ts) : it.kind, ts));
+  finishDeskTurn?.();
+  const ts = terms(), matches = items.filter(it => ts.every(t => it._hay.includes(t)));
+  const found = new Set(matches), order = wide.matches ? readingOrder(matches, openId) : matches;
+  let next = 0;
+  band.querySelectorAll('.entry').forEach((row, i) => {
+    const home = items[i], hit = found.has(home);
+    row.classList.toggle('miss', !hit); bindStripe(row, hit ? order[next++] : home, ts);
   });
-  hits.textContent = ts.length ? `${n} / ${items.length} 样` : '';
+  hits.textContent = ts.length ? `${matches.length} / ${items.length} 样` : '';
   clearBtn.hidden = !query;
-  if (none) { none.hidden = !(ts.length && items.length && !n); none.textContent = `没找到「${query}」`; }
-  if (openId && entryOf(openId)?.classList.contains('miss')) close({ instant: true });
+  if (none) { none.hidden = !(ts.length && items.length && !matches.length); none.textContent = `没找到「${query}」`; }
+  if (openId && entryOf(openId)?.classList.contains('miss')) close({ instant: true, quiet: wide.matches, stay: wide.matches });
+  else if (wide.matches) mark(openId);
   place();
 };
-const refilter = () => { if (document.startViewTransition && !reduce && items.length) document.startViewTransition(filter); else filter(); };
+const refilter = () => { if (document.startViewTransition && !motion.matches && items.length) document.startViewTransition(filter); else filter(); };
 q.addEventListener('input', () => { query = q.value.trim(); clearTimeout(qt); qt = setTimeout(refilter, 90); });
 q.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.stopPropagation(); if (q.value) { q.value = ''; query = ''; refilter(); } else q.blur(); }
-  else if (e.key === 'Enter') { clearTimeout(qt); filter(); const f = visible()[0]; if (f) open(f.id); }
+  else if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qt); filter(); const f = visible()[0]; if (f) open(f.id); }
   else if (e.key === 'ArrowDown') { const f = visible()[0]; if (f) { e.preventDefault(); entryOf(f.id).querySelector('.stripe').focus(); } }
 });
 clearBtn.addEventListener('click', () => { q.value = ''; query = ''; refilter(); q.focus(); });
