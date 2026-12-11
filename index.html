@@ -191,6 +191,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .sheet.solo{grid-template-columns:minmax(0,1fr)}
 .sheet{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3.4vw,44px);padding:clamp(18px,3.4vw,40px)}
 @container (max-width:640px){.sheet{grid-template-columns:minmax(0,1fr)}}
+/* a wide desk page is set like a magazine spread: the clip, link, tags and notes run down the left column and carry on
+   at the top of the right one, and the two columns come out the same height however long an entry's text is */
+@media(min-width:761px){@container (min-width:641px){
+  .sheet{display:block;columns:2;column-gap:clamp(24px,3.4vw,44px)}
+  .sheet > div > *,.sheet:not(.solo) > div:first-child{break-inside:avoid}
+  .sheet:not(.solo) > div:first-child{margin-bottom:24px}
+  .sheet .url{display:inline-block}
+}}
 .stage{position:relative;aspect-ratio:16/10;background:#e8e1d1;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .stage video,.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .stage video{cursor:pointer}
@@ -750,8 +758,10 @@ const stopMedia = () => { const s = reader.querySelector('.sheet'); if (!s) retu
 const setHash = id => { try { history.replaceState(null, '', id ? '#' + id : location.pathname + location.search); } catch {} };
 const rolled = () => new Promise(r => { const t = setTimeout(r, 1200), f = ev => { if (ev.target !== reader) return; reader.removeEventListener('animationend', f); clearTimeout(t); r(); }; reader.addEventListener('animationend', f); });   // the page has rolled up
 const belowDesk = () => parseFloat(getComputedStyle(desk.parentElement).paddingBottom);
+// reading on a desk parks the window with the tape measure at the top, so a search is always one click away
+const anchorY = () => Math.max(0, Math.round($('#tape').getBoundingClientRect().top + scrollY - 16));
 const fit = (e = wide.matches && band.querySelector('.entry.open')) => e
-  ? Math.max(band.offsetHeight, e.offsetTop + e.offsetHeight + reader.offsetHeight, e.offsetTop + innerHeight - 12 - belowDesk())
+  ? Math.max(band.offsetHeight, e.offsetTop + e.offsetHeight + reader.offsetHeight, anchorY() + innerHeight - (scrollY + desk.getBoundingClientRect().top) - belowDesk())
   : band.offsetHeight;
 const place = () => {   // hang the page from the bottom of the open bar, and make the desk tall enough to hold it
   const e = wide.matches && band.querySelector('.entry.open');
@@ -880,7 +890,7 @@ const turnOnDesk = async (id, o) => {
   };
   const scrollTarget = () => {
     if (o.stay || (swap && id === from)) return null;
-    if (destination === undefined) destination = id ? deskY() + header.offsetTop - 12 : saved ? landingY(saved, entryOf(from)) : scrollY;
+    if (destination === undefined) destination = id ? anchorY() : saved ? landingY(saved, entryOf(from)) : scrollY;
     return destination;
   };
   const travel = async () => {
@@ -925,7 +935,7 @@ const turnOnDesk = async (id, o) => {
   if (swap) {
     const returned = entryOf(from);
     moving.push(adjacent ? rollOver(returned, oldTab, true) : rollRow(returned, true, true));
-    const revealAtTop = Math.abs(header.getBoundingClientRect().top - 12) > 1
+    const revealAtTop = Math.abs(scrollY - anchorY()) > 1
       ? (adjacent ? travel() : Promise.all(moving).then(() => { if (my === seq) return travel(); })) : null;
     if (!revealAtTop) arrived = true;
     moving.push(rollOver(header, oldHeader, false, revealAtTop));
